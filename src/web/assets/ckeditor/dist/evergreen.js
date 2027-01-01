@@ -38,6 +38,21 @@ export class EvergreenVariables extends Plugin {
       viewToModelPositionOutsideModelElement(editor.model, (element) => element.hasClass('evergreen-chip'))
     );
 
+    // Enter does for the keyboard what a double-click does for the mouse
+    editor.editing.view.document.on(
+      'enter',
+      (evt, data) => {
+        const element = editor.model.document.selection.getSelectedElement();
+        const item = element?.is('element', MODEL) && this.store.find(element.getAttribute('token'), this.siteId);
+        if (item?.editable && !editor.isReadOnly) {
+          data.preventDefault();
+          evt.stop();
+          this.store.openEditor(item, this.siteId);
+        }
+      },
+      {priority: 'highest', context: '$capture'}
+    );
+
     this.unsubscribe = this.store.onChange(() => this.refreshLabels());
 
     editor.on('ready', () => {
@@ -185,7 +200,7 @@ export class EvergreenVariables extends Plugin {
     if (missing) {
       title.push(Craft.t('evergreen-variables', 'This variable doesn’t exist.'));
     } else if (item?.editable) {
-      title.push(Craft.t('evergreen-variables', 'Double-click to edit.'));
+      title.push(Craft.t('evergreen-variables', 'Double-click or press Enter to edit.'));
     }
 
     dom.textContent = item?.preview || token.replace(/^\{\w+:|[@:|}].*$/g, '');
@@ -230,9 +245,13 @@ export class EvergreenVariables extends Plugin {
         if (!isOpen) {
           return;
         }
+        // Opened with the keyboard, the editor would otherwise get its focus back at the start of the text
+        const {model} = editor;
+        const selection = model.createSelection(model.document.selection);
         const close = () => {
           dropdown.isOpen = false;
           editor.editing.view.focus();
+          model.change((writer) => writer.setSelection(selection));
         };
         const picker = this.store.createPicker(panel.element, {
           siteId: this.siteId,

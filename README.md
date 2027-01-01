@@ -3,7 +3,7 @@
 
 Prices, phone numbers, interest rates and opening years end up in dozens of pages. When one changes, somebody has to find them all.
 
-Evergreen Variables keeps each value in one place. Editors insert it into CKEditor and Plain Text fields from a toolbar button, see the actual value while they write, and every page follows when the value changes.
+Evergreen Variables keeps each value in one place. Editors insert it into CKEditor and Plain Text fields with a button, and every page follows when the value changes. In CKEditor they see the actual value while they write.
 
 ![A rich text field with variables shown as highlighted values](docs/images/editor.png)
 
@@ -51,7 +51,7 @@ Go to **Variables** and click **New variable**.
 | Number | `1234.5` | 1,234.5 on an English site, 1.234,5 on a German one |
 | Date | `2027-06-30` | June 30, 2027, in the format and language you choose |
 | Years since a date | `1998-04-01` | 28, and 29 from April 1, 2027 |
-| Today’s date | | 2027, for copyright lines and the like |
+| Today’s date | | January 1, 2027, or just 2027 with the date format **Year only**, for copyright lines |
 
 Any variable can also have:
 
@@ -63,7 +63,7 @@ The text, and the text before and after, can mention other variables by their to
 
 ## Using variables in content
 
-Click **Insert variable**, search, and pick one. In rich text the variable shows up as a highlighted value. Double-click it to edit the variable without leaving the page.
+Click **Insert variable**, search, and pick one. In rich text the variable shows up as a highlighted value. Double-click it, or select it and press Enter, to edit the variable without leaving the page. Plain Text fields show the variable’s token instead.
 
 What is stored is one of Craft’s own [reference tags](https://craftcms.com/docs/5.x/system/reference-tags.html), for example `{var:supportPhone:value}`, or `{var:supportPhone:link}` for the linked version. You can type or import these tags as well. Add a fallback for a missing variable like this: `{var:supportPhone:value||our support line}`.
 
@@ -120,7 +120,7 @@ The `html`, `markdown` and `plainText` values of CKEditor fields are resolved. F
 
 ## Multiple sites
 
-A variable has the same value on every site unless you turn on **Different value on each site**. Either way, numbers and dates are formatted in each site’s language.
+A variable has the same value on every site unless you turn on **Different value on each site**. Save the variable, then switch sites on its edit page to enter the other values. Either way, numbers and dates are formatted in each site’s language.
 
 ## Global sets and Singles
 
@@ -145,7 +145,7 @@ Everyone with access to the control panel can see and insert variables, because 
 
 ## Deleting variables and uninstalling
 
-If content still uses a variable, Craft asks what to do before deleting it. **Replace with the current text** writes the current value into the content, on all sites and in drafts.
+If content still uses a variable, Craft asks what to do before deleting it. **Replace with the current text** writes the current value into the content, on all sites and in drafts. Links stay links in rich text, and become plain text elsewhere.
 
 Do the same for all variables before you uninstall the plugin. Back up your database first:
 

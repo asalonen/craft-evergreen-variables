@@ -54,6 +54,8 @@
 :root:root:root .evergreen-picker__label {
   flex: none;
   max-width: 60%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 :root:root:root .evergreen-picker__preview {

@@ -61,7 +61,7 @@ JS, [$this->elements->ids()->all()]),
             ],
             [
                 'icon' => 'xmark',
-                'label' => Craft::t('evergreen-variables', 'Leave the tokens in the content'),
+                'label' => Craft::t('evergreen-variables', 'Leave the tokens, which visitors will see'),
                 'callback' => Html::jsWithVars(fn($message) => "resolve($message);", [
                     Craft::t('evergreen-variables', 'Visitors will see the raw tokens, such as {token}.', [
                         'token' => $this->elements->first()->getToken(),

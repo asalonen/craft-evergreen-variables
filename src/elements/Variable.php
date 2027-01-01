@@ -402,7 +402,7 @@ class Variable extends Element
                 ? Craft::t('evergreen-variables', 'Value must be a number, such as {example}.', [
                     'example' => Craft::$app->getFormattingLocale()->getFormatter()->asDecimal(1234.5, 1),
                 ])
-                : Craft::t('evergreen-variables', 'Value must be a date.'));
+                : Craft::t('evergreen-variables', 'Enter a date.'));
             return;
         }
 
@@ -422,7 +422,7 @@ class Variable extends Element
         if (!$valid) {
             $this->addError('rawValue', $type === VariableType::Number
                 ? Craft::t('evergreen-variables', 'Value must be a number.')
-                : Craft::t('evergreen-variables', 'Value must be a date.'));
+                : Craft::t('evergreen-variables', 'Enter a date.'));
         }
     }
 
@@ -483,7 +483,9 @@ class Variable extends Element
     protected function attributeHtml(string $attribute): string
     {
         return match ($attribute) {
-            'currentValue' => Html::encode(StringHelper::truncate($this->getPlainText(), 60)),
+            'currentValue' => Html::tag('span', Html::encode(StringHelper::truncate($this->getPlainText(), 60)), [
+                'style' => ['overflow-wrap' => 'anywhere'],
+            ]),
             'token' => Cp::renderTemplate('_includes/forms/copytextbtn.twig', [
                 'id' => 'token-' . $this->id . '-' . StringHelper::randomString(5),
                 'class' => ['code', 'small', 'light'],

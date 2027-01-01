@@ -164,7 +164,7 @@
 {% if isMultiSite %}
   {{ forms.lightswitchField({
     label: 'Different value on each site'|t('evergreen-variables'),
-    instructions: 'When off, saving updates the value, the texts around it and the link on every site.'|t('evergreen-variables'),
+    instructions: 'When on, save the variable first, then switch sites on its edit page to enter the other values. When off, every site follows the one you save.'|t('evergreen-variables'),
     id: 'perSite',
     name: 'perSite',
     fieldAttributes: {data: {'error-key': 'perSite'}},
