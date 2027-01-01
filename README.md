@@ -182,4 +182,4 @@ The replacement covers titles, CKEditor fields and Plain Text fields. Older revi
 
 ## Support
 
-Please [open an issue](https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/issues), and include your Craft, CKEditor and plugin versions.
+Please [open an issue](https://github.com/asalonen/craft-evergreen-variables/issues), and include your Craft, CKEditor and plugin versions.

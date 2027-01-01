@@ -17,10 +17,10 @@
     "global values"
   ],
   "support": {
-    "issues": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/issues",
-    "source": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables",
-    "docs": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/blob/main/README.md",
-    "rss": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/releases.atom"
+    "issues": "https://github.com/asalonen/craft-evergreen-variables/issues",
+    "source": "https://github.com/asalonen/craft-evergreen-variables",
+    "docs": "https://github.com/asalonen/craft-evergreen-variables/blob/main/README.md",
+    "rss": "https://github.com/asalonen/craft-evergreen-variables/releases.atom"
   },
   "require": {
     "php": ">=8.2",
@@ -47,7 +47,7 @@
     "name": "Evergreen Variables",
     "class": "smallhinge\\evergreen\\Plugin",
     "developer": "Smallhinge",
-    "documentationUrl": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/blob/main/README.md"
+    "documentationUrl": "https://github.com/asalonen/craft-evergreen-variables/blob/main/README.md"
   },
   "config": {
     "sort-packages": true
