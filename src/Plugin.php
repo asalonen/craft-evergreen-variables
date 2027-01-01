@@ -8,15 +8,22 @@ use craft\base\Plugin as BasePlugin;
 use craft\ckeditor\Plugin as Ckeditor;
 use craft\events\DefineFieldHtmlEvent;
 use craft\events\RegisterComponentTypesEvent;
+use craft\events\RegisterGqlDirectivesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
+use craft\events\SiteEvent;
 use craft\fields\PlainText;
+use craft\helpers\Queue;
 use craft\models\Section;
+use craft\queue\jobs\PropagateElements;
 use craft\services\Elements;
+use craft\services\Gql;
+use craft\services\Sites;
 use craft\services\UserPermissions;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use halfpage\evergreen\elements\Variable;
+use halfpage\evergreen\gql\VariablesDirective;
 use halfpage\evergreen\models\Settings;
 use halfpage\evergreen\services\Flattener;
 use halfpage\evergreen\services\Picker;
@@ -79,6 +86,22 @@ class Plugin extends BasePlugin
         }
 
         $this->registerPermissions();
+
+        // Craft only does this for its own element types
+        Event::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, function(SiteEvent $event) {
+            if ($event->isNew && $event->oldPrimarySiteId) {
+                Queue::push(new PropagateElements([
+                    'elementType' => Variable::class,
+                    'criteria' => ['siteId' => $event->oldPrimarySiteId],
+                    'siteId' => $event->site->id,
+                    'isNewSite' => true,
+                ]));
+            }
+        });
+
+        Event::on(Gql::class, Gql::EVENT_REGISTER_GQL_DIRECTIVES, function(RegisterGqlDirectivesEvent $event) {
+            $event->directives[] = VariablesDirective::class;
+        });
 
         if (class_exists(Ckeditor::class)) {
             Ckeditor::registerCkeditorPackage(CkeditorVariablesAsset::class, 'evergreen.js');

@@ -22,7 +22,7 @@ class Usage extends Component
     private ?array $map = null;
 
     /**
-     * Returns how many elements mention a variable. Drafts and revisions aren’t counted.
+     * Returns how many elements mention a variable. An element and its drafts count as one, and revisions aren’t counted.
      */
     public function count(string $handle): int
     {
@@ -65,11 +65,11 @@ class Usage extends Component
      * @param string[] $refs Variable handles and/or IDs
      * @return array<int,array{elementId:int,siteId:int,type:class-string<ElementInterface>}>
      */
-    public function places(array $refs, bool $withDrafts = false): array
+    public function places(array $refs): array
     {
         $places = [];
 
-        foreach ($this->contentQuery($withDrafts)->each() as $row) {
+        foreach ($this->contentQuery()->each() as $row) {
             if (array_intersect(Tokens::findRefs($row['title'] . ' ' . $row['content']), $refs)) {
                 $places[] = [
                     'elementId' => (int)$row['elementId'],
@@ -106,7 +106,7 @@ class Usage extends Component
             foreach ($query->each() as $row) {
                 foreach (Tokens::findRefs($row['title'] . ' ' . $row['content']) as $ref) {
                     $handle = $handles[$ref] ?? $ref;
-                    $this->map[$handle][(int)$row['elementId']] = $row['type'];
+                    $this->map[$handle][(int)($row['canonicalId'] ?? $row['elementId'])] = $row['type'];
                 }
             }
         }
@@ -114,7 +114,7 @@ class Usage extends Component
         return $this->map;
     }
 
-    private function contentQuery(bool $withDrafts = false): Query
+    private function contentQuery(): Query
     {
         // JSON columns need to be cast before they can be searched as text
         $content = Craft::$app->getDb()->getIsPgsql()
@@ -122,19 +122,13 @@ class Usage extends Component
             : 'CAST([[es.content]] AS CHAR)';
         $needle = '%{' . Tokens::REF_HANDLE . ':%';
 
-        $query = (new Query())
-            ->select(['es.elementId', 'es.siteId', 'es.title', 'content' => $content, 'e.type'])
+        return (new Query())
+            ->select(['es.elementId', 'es.siteId', 'es.title', 'content' => $content, 'e.type', 'e.canonicalId'])
             ->from(['es' => Table::ELEMENTS_SITES])
             ->innerJoin(['e' => Table::ELEMENTS], '[[e.id]] = [[es.elementId]]')
             ->where(['e.dateDeleted' => null, 'e.revisionId' => null])
             ->andWhere(['or', "$content LIKE :needle", '[[es.title]] LIKE :needle'], ['needle' => $needle])
             ->orderBy(['es.elementId' => SORT_ASC, 'es.siteId' => SORT_ASC]);
-
-        if (!$withDrafts) {
-            $query->andWhere(['e.draftId' => null]);
-        }
-
-        return $query;
     }
 
     /**
@@ -142,11 +136,18 @@ class Usage extends Component
      */
     private function variableQuery(): Query
     {
+        $needle = '{' . Tokens::REF_HANDLE . ':';
+
         return (new Query())
-            ->select(['elementId' => 'v.variableId', 'title' => 'v.prefix', 'content' => 'v.rawValue', 'e.type'])
+            ->select([
+                'elementId' => 'v.variableId',
+                'title' => "CONCAT(COALESCE([[v.prefix]], ''), ' ', COALESCE([[v.suffix]], ''))",
+                'content' => 'v.rawValue',
+                'e.type',
+            ])
             ->from(['v' => Install::VALUES])
             ->innerJoin(['e' => Table::ELEMENTS], '[[e.id]] = [[v.variableId]]')
             ->where(['e.dateDeleted' => null, 'e.type' => Variable::class])
-            ->andWhere(['like', 'v.rawValue', '{' . Tokens::REF_HANDLE . ':']);
+            ->andWhere(['or', ['like', 'v.rawValue', $needle], ['like', 'v.prefix', $needle], ['like', 'v.suffix', $needle]]);
     }
 }

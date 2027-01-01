@@ -2,6 +2,7 @@
 
 namespace halfpage\evergreen\web\twig;
 
+use craft\helpers\Db;
 use halfpage\evergreen\elements\db\VariableQuery;
 use halfpage\evergreen\elements\Variable;
 
@@ -15,7 +16,7 @@ class EvergreenVariable
      */
     public function get(string $handle, ?int $siteId = null): ?Variable
     {
-        $query = Variable::find()->handle($handle);
+        $query = Variable::find()->handle(Db::escapeParam($handle));
 
         if ($siteId !== null) {
             $query->siteId($siteId);

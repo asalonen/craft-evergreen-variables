@@ -6,9 +6,14 @@ use Craft;
 use craft\enums\CmsEdition;
 use craft\helpers\StringHelper;
 use craft\elements\User;
+use craft\models\Site;
+use craft\queue\jobs\PropagateElements;
+use craft\queue\Queue;
 use halfpage\evergreen\elements\Variable;
 use halfpage\evergreen\enums\VariableType;
 use halfpage\evergreen\Plugin;
+use yii\base\Event;
+use yii\queue\PushEvent;
 
 class VariableTest extends TestCase
 {
@@ -78,9 +83,129 @@ class VariableTest extends TestCase
     {
         $this->variable('tinner', 'A & B');
         $this->variable('touter', 'by {var:tinner:value}');
-        $this->variable('tloop', 'x{var:tloop:value}');
-        $page = $this->page('<p>{var:touter:value}</p><p>{var:tloop:value}</p>');
-        self::assertSame('<p>by A &amp; B</p><p>x{var:tloop:value}</p>', (string)$this->reload($page)->body);
+        $page = $this->page('<p>{var:touter:value}</p>');
+        self::assertSame('<p>by A &amp; B</p>', (string)$this->reload($page)->body);
+    }
+
+    public function testNestedVariablesUseTheRightSite(): void
+    {
+        $inner = $this->variable('tinner', 'Hello', ['perSite' => true]);
+        $german = $this->reload($inner, $this->otherSite);
+        $german->rawValue = 'Hallo';
+        $this->save($german);
+        $this->variable('touter', 'Anna', ['prefix' => '{var:tinner:value} ']);
+
+        $page = $this->page('<p>{var:touter:value}</p>');
+        self::assertSame('<p>Hello Anna</p>', (string)$this->reload($page)->body);
+        self::assertSame('<p>Hallo Anna</p>', (string)$this->reload($page, $this->otherSite)->body);
+    }
+
+    public function testVariablesCannotMentionThemselves(): void
+    {
+        $a = $this->variable('tloopa', 'a');
+        $this->variable('tloopb', 'b', ['suffix' => '{var:tloopa:value}']);
+        $a->rawValue = 'a{var:tloopb:value}';
+        self::assertFalse($a->validate());
+        self::assertArrayHasKey('rawValue', $a->getErrors());
+
+        // Saved some other way, it still must not bring the site down
+        self::assertTrue(Craft::$app->getElements()->saveElement($a, false));
+        $page = $this->page('<p>{var:tloopa:value}</p>');
+        self::assertSame('<p>aba&#123;var:tloopb:value}</p>', (string)$this->reload($page)->body);
+    }
+
+    public function testBracesInValuesAreNotParsed(): void
+    {
+        $this->variable('tbraces', '{user:1:email}');
+        $page = $this->page('<p>{var:tbraces:value}</p>');
+        self::assertSame('<p>&#123;user:1:email}</p>', (string)$this->reload($page)->body);
+    }
+
+    public function testChangingTheTypeKeepsOtherSitesValid(): void
+    {
+        $variable = $this->variable('ttype', 'Hello', ['perSite' => true]);
+        $german = $this->reload($variable, $this->otherSite);
+        $german->rawValue = 'Hallo';
+        $this->save($german);
+
+        $variable = $this->reload($variable);
+        $variable->variableType = 'number';
+        $variable->rawValue = '5';
+        $this->save($variable);
+        self::assertSame('5', $this->reload($variable, $this->otherSite)->getPlainText());
+
+        $german = $this->reload($variable, $this->otherSite);
+        $german->rawValue = '6';
+        $this->save($german);
+        self::assertSame('5', $this->reload($variable)->getPlainText());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('numbers')]
+    public function testNumberInput(string $language, string $input, ?string $expected): void
+    {
+        $app = Craft::$app;
+        $original = $app->getFormattingLocale();
+        $app->set('formattingLocale', $app->getI18n()->getLocaleById($language));
+
+        try {
+            $variable = new Variable(['title' => 'N', 'handle' => 'tnumber', 'variableType' => 'number', 'siteId' => $this->site->id]);
+            $variable->setPostedValues(['number' => $input]);
+            self::assertSame($expected !== null, $variable->validate());
+            if ($expected !== null) {
+                self::assertSame($expected, $variable->rawValue);
+            }
+        } finally {
+            $app->set('formattingLocale', $original);
+        }
+    }
+
+    public static function numbers(): array
+    {
+        return [
+            ['en-US', '1,234,567.50', '1234567.50'],
+            ['en-US', '12.50', '12.50'],
+            ['en-US', '-3', '-3'],
+            ['en-US', '12,50', null],
+            ['en-US', '1,5', null],
+            ['en-US', '1.234,50', null],
+            ['de-DE', '1.234,5', '1234.5'],
+            ['de-DE', '12.50', null],
+            ['de-DE', '12,50', '12.50'],
+            ['fi-FI', '1 234,5', '1234.5'],
+            ['fi-FI', '1 2', null],
+        ];
+    }
+
+    public function testBlankHandleMatchesNothing(): void
+    {
+        $this->variable('tany', 'x');
+        self::assertNull(Variable::find()->handle('')->one());
+        self::assertSame(0, (int)Variable::find()->ref('')->count());
+    }
+
+    public function testNewSitesGetTheVariables(): void
+    {
+        $variable = $this->variable('tnewsite', 'x');
+        $site = new Site(['groupId' => $this->site->groupId, 'name' => 'French', 'handle' => 'tfrench', 'language' => 'fr-FR', 'hasUrls' => false]);
+        $jobs = [];
+        $listener = function(PushEvent $event) use (&$jobs) {
+            $jobs[] = $event->job;
+        };
+        Event::on(Queue::class, Queue::EVENT_BEFORE_PUSH, $listener);
+        $config = Craft::$app->getProjectConfig();
+
+        try {
+            self::assertTrue(Craft::$app->getSites()->saveSite($site));
+            $jobs = array_values(array_filter($jobs, fn($job) => $job instanceof PropagateElements && $job->elementType === Variable::class));
+            self::assertCount(1, $jobs);
+            Craft::$app->getElements()->propagateElement($this->reload($variable), $site->id, false);
+            self::assertSame('x', $this->reload($variable, $site)?->getPlainText());
+        } finally {
+            Event::off(Queue::class, Queue::EVENT_BEFORE_PUSH, $listener);
+            $this->tearDown();
+            Craft::$app->getSites()->refreshSites();
+            $config->reset();
+        }
     }
 
     public function testHandleRules(): void
@@ -115,7 +240,7 @@ class VariableTest extends TestCase
 
         $variable->setAttributesFromRequest(['postedValues' => ['number' => 'a lot']]);
         self::assertFalse($variable->validate());
-        self::assertSame(['Value must be a number.'], $variable->getErrors('rawValue'));
+        self::assertSame(['Value must be a number, such as 1,234.5.'], $variable->getErrors('rawValue'));
 
         $variable->setAttributesFromRequest([
             'variableType' => 'date',

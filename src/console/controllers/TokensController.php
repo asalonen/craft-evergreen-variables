@@ -4,6 +4,7 @@ namespace halfpage\evergreen\console\controllers;
 
 use craft\console\Controller;
 use craft\helpers\Console;
+use craft\helpers\Db;
 use halfpage\evergreen\elements\Variable;
 use halfpage\evergreen\Plugin;
 use yii\console\ExitCode;
@@ -22,7 +23,7 @@ class TokensController extends Controller
     {
         $query = Variable::find()->site('*')->unique()->status(null);
         if ($handle !== null) {
-            $query->handle($handle);
+            $query->handle(Db::escapeParam($handle));
         }
         $variables = $query->all();
 

@@ -60,6 +60,12 @@ class Variable extends Element
     private ?array $postedValues = null;
     private bool $invalidValue = false;
 
+    /** @var bool Whether the values of other sites make no sense after a change of type */
+    private bool $resetsOtherSites = false;
+
+    /** @var array<int,true> The variables whose text is being resolved, so that they can’t go around in circles */
+    private static array $resolving = [];
+
     public static function displayName(): string
     {
         return Craft::t('evergreen-variables', 'Variable');
@@ -98,6 +104,16 @@ class Variable extends Element
     public static function find(): VariableQuery
     {
         return new VariableQuery(static::class);
+    }
+
+    /**
+     * Returns the variable with the given handle or ID.
+     */
+    public static function findByRef(string $ref, int $siteId): ?self
+    {
+        $query = static::find()->siteId($siteId)->status(null);
+        ctype_digit($ref) ? $query->id((int)$ref) : $query->handle(Db::escapeParam($ref));
+        return $query->one();
     }
 
     public static function deletionBlockers(ElementCollection $elements, bool $hardDelete): array
@@ -203,7 +219,7 @@ class Variable extends Element
      */
     public function getPlainText(): string
     {
-        return ValueFormatter::format(
+        $text = ValueFormatter::format(
             $this->getType(),
             $this->rawValue,
             $this->locale(),
@@ -213,6 +229,17 @@ class Variable extends Element
             (string)$this->prefix,
             (string)$this->suffix,
         );
+
+        if (!str_contains($text, '{' . Tokens::REF_HANDLE . ':') || isset(self::$resolving[$this->id ?? 0])) {
+            return $text;
+        }
+
+        self::$resolving[$this->id ?? 0] = true;
+        try {
+            return Tokens::resolveNested($text, $this->siteId);
+        } finally {
+            unset(self::$resolving[$this->id ?? 0]);
+        }
     }
 
     /**
@@ -220,7 +247,7 @@ class Variable extends Element
      */
     public function getValue(): Markup
     {
-        return new Markup(nl2br(Html::encode($this->getPlainText())), Craft::$app->charset);
+        return new Markup(Tokens::escapeBraces(nl2br(Html::encode($this->getPlainText()))), Craft::$app->charset);
     }
 
     /**
@@ -234,7 +261,7 @@ class Variable extends Element
             return $value;
         }
 
-        return new Markup(Html::a((string)$value, $this->linkUrl), Craft::$app->charset);
+        return new Markup(Tokens::escapeBraces(Html::a((string)$value, $this->linkUrl)), Craft::$app->charset);
     }
 
     public function getToken(string $attribute = 'value'): string
@@ -338,7 +365,7 @@ class Variable extends Element
         }
 
         // Content points to variables by handle, so renaming one that’s in use would break that content
-        $savedHandle = $this->savedHandle();
+        $savedHandle = $this->savedAttribute('handle');
         if (
             $savedHandle !== null &&
             $savedHandle !== $this->handle &&
@@ -361,13 +388,20 @@ class Variable extends Element
     {
         $type = $this->getType();
 
+        if ($this->mentionsItself()) {
+            $this->addError('rawValue', Craft::t('evergreen-variables', 'A variable can’t mention itself, directly or through other variables.'));
+            return;
+        }
+
         if ($type === VariableType::Today) {
             return;
         }
 
         if ($this->invalidValue) {
             $this->addError('rawValue', $type === VariableType::Number
-                ? Craft::t('evergreen-variables', 'Value must be a number.')
+                ? Craft::t('evergreen-variables', 'Value must be a number, such as {example}.', [
+                    'example' => Craft::$app->getFormattingLocale()->getFormatter()->asDecimal(1234.5, 1),
+                ])
                 : Craft::t('evergreen-variables', 'Value must be a date.'));
             return;
         }
@@ -482,7 +516,15 @@ class Variable extends Element
                 foreach (['rawValue', 'prefix', 'suffix', 'linkUrl'] as $attribute) {
                     $this->$attribute = $source->$attribute;
                 }
+            } elseif ($source->resetsOtherSites) {
+                $this->rawValue = $source->rawValue;
             }
+        } elseif (!$this->propagating) {
+            $savedType = VariableType::tryFrom((string)$this->savedAttribute('type'));
+            $type = $this->getType();
+            // Any value makes sense as text, and the two date types can share theirs
+            $this->resetsOtherSites = $savedType && $savedType !== $type && $type !== VariableType::Text &&
+                !($savedType->usesDate() && $type->usesDate());
         }
 
         return parent::beforeSave($isNew);
@@ -554,20 +596,54 @@ class Variable extends Element
         $decimal = $locale->getNumberSymbol(Locale::SYMBOL_DECIMAL_SEPARATOR);
         $group = $locale->getNumberSymbol(Locale::SYMBOL_GROUPING_SEPARATOR);
 
-        $number = preg_replace('/\s/u', '', $number);
-        $number = str_replace([$group, $decimal], ['', '.'], $number);
+        // Separators in unexpected places are rejected rather than ignored, or `12,50` could become 1250
+        $group = '[\s' . preg_quote($group, '/') . ']';
+        $pattern = sprintf('/^(-?(?:\d+|\d{1,3}(?:%s\d{3})+))(?:%s(\d+))?$/u', $group, preg_quote($decimal, '/'));
 
-        return preg_match('/^-?\d+(\.\d+)?$/', $number) ? $number : null;
+        if (!preg_match($pattern, $number, $match)) {
+            return null;
+        }
+
+        return preg_replace("/$group/u", '', $match[1]) . (isset($match[2]) ? ".$match[2]" : '');
     }
 
-    private function savedHandle(): ?string
+    private function mentionsItself(): bool
+    {
+        $queue = Tokens::findRefs("$this->prefix $this->rawValue $this->suffix");
+        $seen = [];
+
+        while ($queue) {
+            $ref = array_shift($queue);
+            if ($ref === $this->handle || $ref === (string)$this->id) {
+                return true;
+            }
+            if (isset($seen[$ref])) {
+                continue;
+            }
+            $seen[$ref] = true;
+
+            $rows = (new Query())
+                ->select(['values.prefix', 'values.rawValue', 'values.suffix'])
+                ->from(['values' => Install::VALUES])
+                ->innerJoin(['variables' => Install::VARIABLES], '[[variables.id]] = [[values.variableId]]')
+                ->where(ctype_digit($ref) ? ['variables.id' => (int)$ref] : ['variables.handle' => $ref])
+                ->all();
+            foreach ($rows as $row) {
+                array_push($queue, ...Tokens::findRefs(implode(' ', $row)));
+            }
+        }
+
+        return false;
+    }
+
+    private function savedAttribute(string $column): ?string
     {
         if (!$this->id) {
             return null;
         }
 
         return (new Query())
-            ->select(['handle'])
+            ->select([$column])
             ->from([Install::VARIABLES])
             ->where(['id' => $this->id])
             ->scalar() ?: null;

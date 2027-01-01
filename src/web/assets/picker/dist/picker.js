@@ -9,7 +9,7 @@ window.EvergreenVariables = (() => {
   const listeners = new Set();
 
   // `{var:phone@2:value||fallback}` and `{var:phone:value}` show the same variable
-  const tokenKey = (token) => token.replace(/\|\|[^}]*/, '').replace(/@[\w-]+/, '');
+  const tokenKey = (token) => token.replace(/ *\|\|[^}]*/, '').replace(/@[^:}|]+/, '');
 
   function load(siteId, force = false) {
     const key = String(siteId ?? '');

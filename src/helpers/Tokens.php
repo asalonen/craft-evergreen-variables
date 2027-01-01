@@ -3,8 +3,12 @@
 namespace halfpage\evergreen\helpers;
 
 use Craft;
+use craft\helpers\ArrayHelper;
 use craft\helpers\Html;
 use craft\helpers\StringHelper;
+use craft\services\Elements;
+use halfpage\evergreen\elements\Variable;
+use halfpage\evergreen\Plugin;
 
 /**
  * Helpers for the reference tags that variables are stored as, e.g. `{var:phone:value}`.
@@ -13,7 +17,11 @@ class Tokens
 {
     public const REF_HANDLE = 'var';
 
-    private const PATTERN = '/\{var:(?P<ref>\w+)(?:@(?P<site>[\w-]+))?(?:\:(?P<attr>\w+))?(?:\|\|[^}]*)?\}/';
+    /** What tokens can output. These are HTML-encoded, unlike the other attributes of a variable. */
+    private const ATTRIBUTES = ['value', 'link'];
+
+    /** The `var` subset of Craft’s own pattern, [[\craft\services\Elements::REF_TAG_PATTERN]] */
+    private const PATTERN = '/\{var:(?P<ref>\w+)(?:@(?P<site>[^:}|]+))?(?::(?P<attr>[^}| ]+))?(?: *\|\| *(?P<fallback>[^}]+))?\}/';
 
     public static function make(string $handle, string $attribute = 'value'): string
     {
@@ -39,15 +47,71 @@ class Tokens
      * Replaces the tokens of the given variables using a callback that gets the full token.
      *
      * @param string[] $refs Handles and/or IDs
-     * @param callable(string): string $callback
+     * @param callable(string): ?string $callback The token is kept if this returns null
      */
     public static function replace(string $content, array $refs, callable $callback): string
     {
         return preg_replace_callback(
             self::PATTERN,
-            fn(array $match) => in_array($match['ref'], $refs, true) ? $callback($match[0]) : $match[0],
+            fn(array $match) => in_array($match['ref'], $refs, true) ? ($callback($match[0]) ?? $match[0]) : $match[0],
             $content,
         );
+    }
+
+    /**
+     * Returns the variable that a token points to, and whether it should be linked. Returns null if there’s no such
+     * variable, or if the token asks for something else than its value.
+     *
+     * @return array{Variable,bool}|null
+     */
+    public static function resolve(string $token, int $siteId): ?array
+    {
+        if (!preg_match(self::PATTERN, $token, $match, PREG_UNMATCHED_AS_NULL)) {
+            return null;
+        }
+
+        $attribute = $match['attr'] ?? 'value';
+        if (!in_array($attribute, self::ATTRIBUTES, true)) {
+            return null;
+        }
+
+        if ($match['site'] !== null) {
+            $sites = Craft::$app->getSites();
+            $site = match (true) {
+                ctype_digit($match['site']) => $sites->getSiteById((int)$match['site']),
+                StringHelper::isUUID($match['site']) => ArrayHelper::firstWhere($sites->getAllSites(), 'uid', $match['site']),
+                default => $sites->getSiteByHandle($match['site']),
+            };
+            if (!$site) {
+                return null;
+            }
+            $siteId = $site->id;
+        }
+
+        $variable = Variable::findByRef($match['ref'], $siteId);
+        return $variable ? [$variable, $attribute === 'link'] : null;
+    }
+
+    /**
+     * Resolves the tokens inside a variable’s own text.
+     *
+     * Craft would do this too, but without knowing the site, and older versions don’t notice variables that mention
+     * each other.
+     */
+    public static function resolveNested(string $text, int $siteId): string
+    {
+        return preg_replace_callback(self::PATTERN, function(array $match) use ($siteId) {
+            $resolved = self::resolve($match[0], $siteId);
+            return $resolved ? $resolved[0]->getPlainText() : ($match['fallback'] ?? $match[0]);
+        }, $text, flags: PREG_UNMATCHED_AS_NULL);
+    }
+
+    /**
+     * Keeps Craft from treating curly braces in HTML as reference tags.
+     */
+    public static function escapeBraces(string $html): string
+    {
+        return str_replace('{', '&#123;', $html);
     }
 
     /**
@@ -55,15 +119,41 @@ class Tokens
      */
     public static function normalize(string $content): string
     {
-        return preg_replace('/\{var:(\w+(?:@[\w-]+)?)(\|\|[^}]*)?\}/', '{var:$1:value$2}', $content);
+        return preg_replace('/\{var:(\w+(?:@[^:}|]+?)?)( *\|\|[^}]*)?\}/', '{var:$1:value$2}', $content);
     }
 
     /**
      * Resolves the tokens in plain text. Everything else in the text gets HTML-encoded.
+     *
+     * Only variables and the global sets and Singles chosen in the plugin settings are resolved. The text may come from
+     * visitors, so it must not be able to get at other elements.
      */
     public static function renderHtml(string $text, ?int $siteId = null): string
     {
-        return Craft::$app->getElements()->parseRefs(self::normalize(Html::encode($text)), $siteId);
+        $html = self::normalize(Html::encode($text));
+
+        if (!str_contains($html, '{')) {
+            return $html;
+        }
+
+        $html = preg_replace_callback(
+            Elements::REF_TAG_PATTERN,
+            fn(array $match) => self::isAllowed($match['elementType'], $match['ref'], $match['attr'] ?? '')
+                ? $match[0]
+                : self::escapeBraces($match[0]),
+            $html,
+        );
+
+        return Craft::$app->getElements()->parseRefs($html, $siteId);
+    }
+
+    private static function isAllowed(string $type, string $ref, string $attribute): bool
+    {
+        if ($type === self::REF_HANDLE) {
+            return in_array($attribute, self::ATTRIBUTES, true);
+        }
+
+        return in_array($attribute, Plugin::getInstance()->picker->contentFields()["$type:$ref"] ?? [], true);
     }
 
     /**

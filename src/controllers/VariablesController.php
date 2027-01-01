@@ -3,6 +3,7 @@
 namespace halfpage\evergreen\controllers;
 
 use Craft;
+use craft\helpers\App;
 use craft\helpers\Cp;
 use craft\web\Controller;
 use halfpage\evergreen\elements\Variable;
@@ -85,10 +86,14 @@ class VariablesController extends Controller
 
         $ids = array_map('intval', (array)$this->request->getRequiredBodyParam('elementIds'));
         $variables = Variable::find()->id($ids)->site('*')->unique()->status(null)->all();
-        $result = Plugin::getInstance()->flattener->flatten($variables);
+
+        // Large sites have a lot of content to go through
+        App::maxPowerCaptain();
+        ignore_user_abort(true);
+        $result = Plugin::getInstance()->flattener->flatten($variables, Craft::$app->getUser()->getIdentity());
 
         if ($result['failed'] > 0) {
-            return $this->asFailure(Craft::t('evergreen-variables', 'Updated {replaced, number} places, but {failed, number} still use the variable.', $result));
+            return $this->asFailure(Craft::t('evergreen-variables', 'Updated {replaced, number} places, but {failed, number} still use the variable. You may not have permission to edit them.', $result));
         }
 
         return $this->asJson([

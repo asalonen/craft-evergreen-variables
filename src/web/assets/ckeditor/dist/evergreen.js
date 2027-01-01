@@ -5,7 +5,7 @@ const TAG = 'evergreen-variable';
 const ICON =
   '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 2.5v1.6c-1.3 0-1.7.5-1.7 1.7v2c0 1.1-.4 1.8-1.3 2.2.9.4 1.3 1.1 1.3 2.2v2c0 1.2.4 1.7 1.7 1.7v1.6c-2.4 0-3.4-1-3.4-3.1v-2.2c0-1-.4-1.4-1.6-1.4V9.2c1.2 0 1.6-.4 1.6-1.4V5.6c0-2.1 1-3.1 3.4-3.1Zm5 0c2.4 0 3.4 1 3.4 3.1v2.2c0 1 .4 1.4 1.6 1.4v1.6c-1.2 0-1.6.4-1.6 1.4v2.2c0 2.1-1 3.1-3.4 3.1v-1.6c1.3 0 1.7-.5 1.7-1.7v-2c0-1.1.4-1.8 1.3-2.2-.9-.4-1.3-1.1-1.3-2.2v-2c0-1.2-.4-1.7-1.7-1.7V2.5Z"/><circle cx="10" cy="10" r="1.6"/></svg>';
 
-const ANY_TOKEN = /\{(?:var|globalset|entry):[^{}@:|]+(?:@[\w-]+)?(?::[\w:]+)?(?:\|\|[^{}]*)?\}/g;
+const ANY_TOKEN = /\{(?:var|globalset|entry):[^{}@:|]+(?:@[^{}:|]+)?(?::[^{}| ]+)?(?: *\|\| *[^{}]+)?\}/g;
 
 /**
  * Shows reference tags such as `{var:phone:value}` as chips with the current value. The stored content keeps the tags.
@@ -169,7 +169,7 @@ export class EvergreenVariables extends Plugin {
    * Adds the `value` attribute to variables typed without one.
    */
   normalize(token) {
-    return token.replace(/^(\{var:\w+(?:@[\w-]+)?)(\|\||\})/, '$1:value$2');
+    return token.replace(/^(\{var:\w+(?:@[^:}|]+?)?)( *\|\||\})/, '$1:value$2');
   }
 
   describe(token) {

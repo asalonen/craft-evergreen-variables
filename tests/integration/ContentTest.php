@@ -5,10 +5,12 @@ namespace halfpage\evergreentests\integration;
 use Craft;
 use craft\elements\Entry;
 use craft\elements\GlobalSet;
+use craft\elements\User;
 use craft\web\View;
 use halfpage\evergreen\elements\deletionblockers\UsageBlocker;
 use craft\elements\ElementCollection;
 use halfpage\evergreen\elements\Variable;
+use halfpage\evergreen\gql\VariablesDirective;
 use halfpage\evergreen\Plugin;
 
 class ContentTest extends TestCase
@@ -73,6 +75,113 @@ class ContentTest extends TestCase
         self::assertSame('<p>A &amp; B</p>', $this->reload($nested)->blocks->one()->body->getRawContent());
         self::assertSame('Sum A & B', $this->reload($draft)->summary);
         self::assertSame('see A & B', $this->reload($mention)->rawValue);
+    }
+
+    public function testFlattenOnlyTouchesKnownAttributes(): void
+    {
+        $variable = $this->variable('tattr', 'x');
+        $page = $this->page('<p>{var:tattr} {var:tattr:value || us}</p>', 'A {var:tattr} B {var:tattr:nope}');
+        $result = Plugin::getInstance()->flattener->flatten([$variable]);
+
+        // The unknown attribute is left alone and reported
+        $page = $this->reload($page);
+        self::assertSame('<p>x x</p>', $page->body->getRawContent());
+        self::assertSame('A x B {var:tattr:nope}', $page->summary);
+        self::assertGreaterThan(0, $result['failed']);
+    }
+
+    public function testFlattenSharedVariableWithDifferentTextPerSite(): void
+    {
+        $inner = $this->variable('tinner', 'Hello', ['perSite' => true]);
+        $german = $this->reload($inner, $this->otherSite);
+        $german->rawValue = 'Hallo';
+        $this->save($german);
+        $outer = $this->variable('touter', '{var:tinner:value} you', ['suffix' => ' {var:tinner:value}']);
+        $page = $this->page('<p>{var:touter:value}</p>');
+
+        self::assertSame(0, Plugin::getInstance()->flattener->flatten([$inner])['failed']);
+        self::assertSame('Hello you Hello', $this->reload($outer)->getPlainText());
+        self::assertSame('Hallo you Hallo', $this->reload($outer, $this->otherSite)->getPlainText());
+        self::assertSame('<p>Hallo you Hallo</p>', (string)$this->reload($page, $this->otherSite)->body);
+    }
+
+    public function testFlattenDoesNotMarkDraftsAsChanged(): void
+    {
+        $variable = $this->variable('tdraft', 'x');
+        $page = $this->page('<p>{var:tdraft:value}</p>');
+        $draft = Craft::$app->getDrafts()->createDraft($page, 1);
+        $draft = $this->reload($draft);
+        $draft->title = 'New title';
+        $this->save($draft);
+
+        self::assertSame(0, Plugin::getInstance()->flattener->flatten([$variable])['failed']);
+        $page = $this->reload($page);
+        $page->setFieldValue('body', '<p>Newer</p>');
+        $this->save($page);
+
+        Craft::$app->getDrafts()->applyDraft($this->reload($draft));
+        $page = $this->reload($page);
+        self::assertSame('New title', $page->title);
+        self::assertSame('<p>Newer</p>', $page->body->getRawContent());
+    }
+
+    public function testFlattenRespectsPermissions(): void
+    {
+        $user = new User(['username' => 'tlimited', 'email' => 'limited@example.test', 'active' => true]);
+        $this->save($user);
+        $variable = $this->variable('tlimited', 'x');
+        $page = $this->page('<p>{var:tlimited:value}</p>');
+
+        $result = Plugin::getInstance()->flattener->flatten([$variable], $user);
+        self::assertSame(0, $result['replaced']);
+        self::assertGreaterThan(0, $result['failed']);
+        self::assertSame('<p>{var:tlimited:value}</p>', $this->reload($page)->body->getRawContent());
+    }
+
+    public function testFlattenSkipsTitlesThatWouldBeTooLong(): void
+    {
+        $variable = $this->variable('tlong', str_repeat('x', 300));
+        $page = $this->page('', '', ['title' => 'T {var:tlong:value}']);
+        self::assertGreaterThan(0, Plugin::getInstance()->flattener->flatten([$variable])['failed']);
+        self::assertSame('T {var:tlong:value}', $this->reload($page)->title);
+    }
+
+    public function testDraftsCountAsUsage(): void
+    {
+        $this->variable('tunpublished', 'x');
+        $page = $this->page('');
+        $draft = Craft::$app->getDrafts()->createDraft($page, 1);
+        $draft->setFieldValue('body', '<p>{var:tunpublished:value || fallback}</p>');
+        $this->save($draft);
+
+        $usage = Plugin::getInstance()->usage;
+        self::assertSame(1, $usage->count('tunpublished'));
+        self::assertSame($page->id, $usage->elements('tunpublished')[0]->id);
+    }
+
+    public function testFiltersResolveNothingElse(): void
+    {
+        $this->variable('tsafe', '<img src=x>');
+        $settings = Plugin::getInstance()->getSettings();
+        $settings->globalSets = [GlobalSet::find()->handle('company')->one()->uid];
+
+        self::assertSame('&#123;user:1:email}', $this->render('{{ text|variables }}', ['text' => '{user:1:email}']));
+        self::assertSame('{user:1:email}', $this->render('{{ text|variablesText }}', ['text' => '{user:1:email}']));
+        self::assertSame('&#123;var:tsafe:rawValue}', $this->render('{{ text|variables }}', ['text' => '{var:tsafe:rawValue}']));
+        self::assertSame('+1 555 0100', $this->render('{{ text|variables }}', ['text' => '{globalset:company:companyPhone}']));
+    }
+
+    public function testGraphqlDirectiveUsesTheSiteOfTheElement(): void
+    {
+        $variable = $this->variable('tgql', 'A & B', ['perSite' => true]);
+        $german = $this->reload($variable, $this->otherSite);
+        $german->rawValue = 'C & D';
+        $this->save($german);
+        $page = $this->reload($this->page('', '{var:tgql:value}'), $this->otherSite);
+
+        $info = $this->createStub(\GraphQL\Type\Definition\ResolveInfo::class);
+        self::assertSame('C & D', VariablesDirective::apply($page, $page->summary, [], $info));
+        self::assertSame('C &amp; D', VariablesDirective::apply($page, $page->summary, ['html' => true], $info));
     }
 
     public function testDeletionBlocker(): void

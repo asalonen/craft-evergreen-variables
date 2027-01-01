@@ -60,6 +60,10 @@ class VariableQuery extends ElementQuery
         ]);
 
         foreach (['handle' => 'handle', 'ref' => 'handle', 'groupName' => 'groupName', 'variableType' => 'type'] as $param => $column) {
+            // A blank handle must not match everything
+            if ($column === 'handle' && $this->$param === '') {
+                return false;
+            }
             if ($this->$param) {
                 $this->subQuery->andWhere(Db::parseParam("evergreen_variables.$column", $this->$param));
             }

@@ -26,6 +26,9 @@ class Picker extends Component
     /** Field types whose value makes sense in the middle of a sentence */
     private const FIELD_TYPES = [PlainText::class, Number::class, Email::class, Dropdown::class, Link::class];
 
+    /** @var array<string,string[]>|null */
+    private ?array $contentFields = null;
+
     /**
      * @return array<int,array{name:string,items:array<int,array<string,mixed>>}>
      */
@@ -42,7 +45,7 @@ class Picker extends Component
                 'label' => $variable->title,
                 'token' => $variable->getToken(),
                 'linkToken' => $variable->linkUrl ? $variable->getToken('link') : null,
-                'preview' => $this->preview($variable->getToken(), $siteId),
+                'preview' => $this->truncate($variable->getPlainText()),
                 'editable' => $user && Craft::$app->getElements()->canSave($variable, $user),
             ];
         }
@@ -98,6 +101,28 @@ class Picker extends Component
         return $sources;
     }
 
+    /**
+     * Returns the field handles that editors can insert from the chosen global sets and Singles, indexed by the start of
+     * their reference tag, e.g. `globalset:company`.
+     *
+     * @return array<string,string[]>
+     */
+    public function contentFields(): array
+    {
+        if ($this->contentFields !== null) {
+            return $this->contentFields;
+        }
+
+        $this->contentFields = [];
+
+        foreach ($this->contentSources(Craft::$app->getSites()->getPrimarySite()->id) as [$element, $ref]) {
+            $fields = array_filter($element->getFieldLayout()?->getCustomFields() ?? [], $this->isSupported(...));
+            $this->contentFields[$ref] = array_values(array_map(fn(FieldInterface $field) => $field->handle, $fields));
+        }
+
+        return $this->contentFields;
+    }
+
     private function fieldItems(ElementInterface $element, string $ref, int $siteId): array
     {
         $items = [];
@@ -113,7 +138,7 @@ class Picker extends Component
                 'label' => Craft::t('site', $field->name),
                 'token' => $token,
                 'linkToken' => null,
-                'preview' => $this->preview($token, $siteId),
+                'preview' => $this->truncate(Tokens::htmlToText(Craft::$app->getElements()->parseRefs($token, $siteId))),
                 'editable' => false,
             ];
         }
@@ -132,9 +157,8 @@ class Picker extends Component
         return false;
     }
 
-    private function preview(string $token, int $siteId): string
+    private function truncate(string $text): string
     {
-        $text = Tokens::htmlToText(Craft::$app->getElements()->parseRefs($token, $siteId));
         return StringHelper::truncate(StringHelper::collapseWhitespace($text), 80);
     }
 }

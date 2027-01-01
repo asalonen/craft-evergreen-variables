@@ -59,7 +59,7 @@ Any variable can also have:
 - **Link URL**, such as `tel:+15550142`, which lets editors insert the value as a link
 - **Group**, which keeps related variables together
 
-A text variable can mention other variables by their token, such as `From {var:basicPrice:value}`.
+The text, and the text before and after, can mention other variables by their token, such as `From {var:basicPrice:value}`.
 
 ## Using variables in content
 
@@ -85,6 +85,8 @@ Outside HTML, such as in plain text emails or JSON, use `variablesText`. It retu
 <meta name="description" content="{{ entry.summary|variablesText }}">
 ```
 
+Both filters resolve variables and the [global sets and Singles](#global-sets-and-singles) you have chosen, and leave all other reference tags as they are. That makes them safe for text that visitors have submitted.
+
 You can also get a variable by its handle:
 
 ```twig
@@ -101,18 +103,20 @@ Craft’s `{% cache %}` tags are cleared when a variable that they contain chang
 
 ## GraphQL
 
-The `html`, `markdown` and `plainText` values of CKEditor fields are resolved. For Plain Text fields, use Craft’s `@parseRefs` directive, which has to be allowed in the GraphQL schema’s settings:
+The `html`, `markdown` and `plainText` values of CKEditor fields are resolved. For Plain Text fields, add the `@variables` directive:
 
 ```graphql
 {
   entries(section: "pages") {
     ... on page_Entry {
-      summary @parseRefs
+      summary @variables
       body { html }
     }
   }
 }
 ```
+
+`@variables` returns plain text. Use `@variables(html: true)` to get encoded HTML with links.
 
 ## Multiple sites
 
@@ -135,6 +139,8 @@ Admins can do everything. For other users, turn on access to Evergreen Variables
 - **Edit variables** allows changing existing variables.
 - **Create variables** and **Delete variables** allow the rest.
 
+Replacing a variable with its text when deleting it only changes content that the user is allowed to edit.
+
 Everyone with access to the control panel can see and insert variables, because their values are public on your site.
 
 ## Deleting variables and uninstalling
@@ -149,12 +155,14 @@ php craft evergreen-variables/tokens/flatten
 
 To replace a single variable, add its handle. To list where variables are used, run `php craft evergreen-variables/tokens/usage`.
 
-The replacement covers titles, CKEditor fields and Plain Text fields. Older revisions keep their tokens.
+The replacement covers titles, CKEditor fields and Plain Text fields. Older revisions and entries in the trash keep their tokens. If thousands of pages use a variable, run the command before deleting it, as a web request may time out.
 
 ## Good to know
 
 - A variable’s handle can’t be changed while content uses it.
 - Craft’s search finds entries by the text stored in them, so searching for a variable’s value doesn’t find the pages that use it. The variable’s own page does.
+- Only `value` and `link` are meant for tokens. Other attributes, such as `{var:supportPhone:rawValue}`, are output by Craft without HTML-encoding.
+- New sites get the variables through Craft’s queue.
 - The plugin doesn’t send any data anywhere.
 
 ## Support

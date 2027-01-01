@@ -4,10 +4,16 @@ namespace halfpage\evergreen\services;
 
 use Craft;
 use craft\base\ElementInterface;
+use craft\db\Query;
+use craft\db\Table;
+use craft\elements\User;
+use craft\helpers\Db;
 use craft\htmlfield\HtmlFieldData;
 use halfpage\evergreen\elements\Variable;
 use halfpage\evergreen\helpers\Tokens;
+use halfpage\evergreen\migrations\Install;
 use halfpage\evergreen\Plugin;
+use RuntimeException;
 use Throwable;
 use yii\base\Component;
 
@@ -16,12 +22,16 @@ use yii\base\Component;
  */
 class Flattener extends Component
 {
+    /** @var array<string,string|null> */
+    private array $resolved = [];
+
     /**
      * @param Variable[] $variables
+     * @param User|null $user Only update the content that this user can edit
      * @return array{replaced:int,failed:int} The number of elements (per site) that were updated, and that still
      * mention the variables
      */
-    public function flatten(array $variables): array
+    public function flatten(array $variables, ?User $user = null): array
     {
         $refs = [];
         foreach ($variables as $variable) {
@@ -30,12 +40,13 @@ class Flattener extends Component
         }
         $refs = array_values(array_unique($refs));
 
+        $this->resolved = [];
         $usage = Plugin::getInstance()->usage;
         $replaced = 0;
 
-        foreach ($usage->places($refs, true) as $place) {
+        foreach ($usage->places($refs) as $place) {
             try {
-                if ($this->flattenElement($place['elementId'], $place['siteId'], $place['type'], $refs)) {
+                if ($this->flattenElement($place['elementId'], $place['siteId'], $place['type'], $refs, $user)) {
                     $replaced++;
                 }
             } catch (Throwable $e) {
@@ -48,7 +59,7 @@ class Flattener extends Component
 
         return [
             'replaced' => $replaced,
-            'failed' => $failed + count($usage->places($refs, true)),
+            'failed' => $failed + count($usage->places($refs)),
         ];
     }
 
@@ -56,8 +67,9 @@ class Flattener extends Component
      * @param class-string<ElementInterface> $elementType
      * @param string[] $refs
      */
-    private function flattenElement(int $elementId, int $siteId, string $elementType, array $refs): bool
+    private function flattenElement(int $elementId, int $siteId, string $elementType, array $refs, ?User $user): bool
     {
+        $elements = Craft::$app->getElements();
         $element = $elementType::find()
             ->id($elementId)
             ->siteId($siteId)
@@ -66,17 +78,20 @@ class Flattener extends Component
             ->provisionalDrafts(null)
             ->one();
 
-        if (!$element) {
+        if (!$element || ($user && !$elements->canSave($element, $user))) {
             return false;
         }
 
         $changed = false;
-        $toHtml = fn(string $token) => Craft::$app->getElements()->parseRefs($token, $siteId);
-        $toText = fn(string $token) => Tokens::htmlToText($toHtml($token));
+        $toHtml = fn(string $token) => $this->resolve($token, $siteId);
+        $toText = fn(string $token) => $this->resolveText($token, $siteId);
 
         if ($element->title) {
             $title = Tokens::replace($element->title, $refs, $toText);
             if ($title !== $element->title) {
+                if (mb_strlen($title) > 255) {
+                    throw new RuntimeException('The title would be too long.');
+                }
                 $element->title = $title;
                 $changed = true;
             }
@@ -101,33 +116,107 @@ class Flattener extends Component
             }
         }
 
+        if (!$changed) {
+            return false;
+        }
+
         // Each site is handled on its own, because the value may differ between them
-        return $changed && Craft::$app->getElements()->saveElement($element, false, false);
+        $save = fn() => $elements->saveElement($element, false, false);
+        return $element->getIsCanonical() ? $save() : $this->withoutTrackingChanges($element, $save);
     }
 
     /**
+     * Saves a draft without marking anything as changed by its author. Otherwise, applying the draft later would
+     * overwrite newer content with what the draft happened to contain.
+     */
+    private function withoutTrackingChanges(ElementInterface $element, callable $save): bool
+    {
+        $condition = ['elementId' => $element->id, 'siteId' => $element->siteId];
+        $fields = (new Query())->select(['layoutElementUid'])->from([Table::CHANGEDFIELDS])->where($condition)->column();
+        $attributes = (new Query())->select(['attribute'])->from([Table::CHANGEDATTRIBUTES])->where($condition)->column();
+
+        $success = $save();
+
+        Db::delete(Table::CHANGEDFIELDS, ['and', $condition, ['not', ['layoutElementUid' => $fields]]]);
+        Db::delete(Table::CHANGEDATTRIBUTES, ['and', $condition, ['not', ['attribute' => $attributes]]]);
+
+        return $success;
+    }
+
+    /**
+     * Variables can mention other variables.
+     *
      * @param string[] $refs
      * @return int The number of variables that couldn’t be updated
      */
     private function flattenVariables(array $refs): int
     {
         $failed = 0;
-
+        $variables = [];
         foreach (Variable::find()->site('*')->status(null)->all() as $variable) {
-            $value = Tokens::replace(
-                (string)$variable->rawValue,
-                $refs,
-                fn(string $token) => Tokens::htmlToText(Craft::$app->getElements()->parseRefs($token, $variable->siteId)),
-            );
+            $variables[$variable->id][] = $variable;
+        }
 
-            if ($value !== (string)$variable->rawValue) {
-                $variable->rawValue = $value;
-                if (!Craft::$app->getElements()->saveElement($variable, false, false)) {
+        foreach ($variables as $id => $localized) {
+            $updates = [];
+            $changed = false;
+
+            foreach ($localized as $variable) {
+                $old = ['prefix' => $variable->prefix, 'rawValue' => $variable->rawValue, 'suffix' => $variable->suffix];
+                $new = array_map(
+                    fn(?string $text) => $text === null
+                        ? null
+                        : Tokens::replace($text, $refs, fn(string $token) => $this->resolveText($token, $variable->siteId)),
+                    $old,
+                );
+                $changed = $changed || $new !== $old;
+                $updates[$variable->siteId] = $new;
+            }
+
+            if (!$changed) {
+                continue;
+            }
+
+            foreach ($updates as $update) {
+                if (max(mb_strlen((string)$update['prefix']), mb_strlen((string)$update['suffix'])) > 255) {
                     $failed++;
+                    continue 2;
                 }
             }
+
+            // These are written directly, because saving the element would copy one site’s text to the others
+            foreach ($updates as $siteId => $update) {
+                Db::update(Install::VALUES, $update, ['variableId' => $id, 'siteId' => $siteId]);
+            }
+            if (count(array_unique($updates, SORT_REGULAR)) > 1) {
+                Db::update(Install::VARIABLES, ['perSite' => true], ['id' => $id]);
+            }
+            Craft::$app->getElements()->invalidateCachesForElement($localized[0]);
         }
 
         return $failed;
+    }
+
+    /**
+     * Returns the HTML for a token, or null if it can’t be replaced.
+     */
+    private function resolve(string $token, int $siteId): ?string
+    {
+        $key = "$siteId:$token";
+
+        if (!array_key_exists($key, $this->resolved)) {
+            $resolved = Tokens::resolve($token, $siteId);
+            $this->resolved[$key] = $resolved
+                ? (string)($resolved[1] ? $resolved[0]->getLink() : $resolved[0]->getValue())
+                : null;
+        }
+
+        return $this->resolved[$key];
+    }
+
+    private function resolveText(string $token, int $siteId): ?string
+    {
+        $html = $this->resolve($token, $siteId);
+        return $html === null ? null : Tokens::htmlToText($html);
     }
 }
