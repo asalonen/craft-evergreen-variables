@@ -121,23 +121,78 @@ class VariableTest extends TestCase
         self::assertSame('<p>&#123;user:1:email}</p>', (string)$this->reload($page)->body);
     }
 
-    public function testChangingTheTypeKeepsOtherSitesValid(): void
+    /**
+     * @param string|null $expected The German value after the change, or null if the change isn’t allowed
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typeChanges')]
+    public function testChangingTheTypeKeepsTheValuesOfOtherSites(string $from, string $german, string $to, string $new, ?string $expected, string $shown = ''): void
     {
-        $variable = $this->variable('ttype', 'Hello', ['perSite' => true]);
+        $values = ['text' => 'x', 'number' => '1', 'date' => '2027-01-01', 'yearsSince' => '2000-01-01'];
+        $variable = $this->variable('ttype', $values[$from], ['perSite' => true, 'variableType' => $from]);
+        $localized = $this->reload($variable, $this->otherSite);
+        $localized->rawValue = $german;
+        $this->save($localized);
+
+        $variable = $this->reload($variable);
+        $variable->variableType = $to;
+        $variable->rawValue = $new;
+
+        if ($expected === null) {
+            self::assertFalse($variable->validate());
+            self::assertStringContainsString($this->otherSite->getName(), $variable->getFirstError('variableType'));
+            $variable->perSite = false;
+            self::assertTrue($variable->validate());
+            self::assertSame($german, $this->reload($variable, $this->otherSite)->rawValue);
+            return;
+        }
+
+        $this->save($variable);
+        $localized = $this->reload($variable, $this->otherSite);
+        self::assertSame($expected, $localized->rawValue);
+        if ($shown !== '') {
+            self::assertSame($shown, $localized->getPlainText());
+        }
+        self::assertSame($new === '' ? null : $new, $this->reload($variable)->rawValue);
+    }
+
+    public static function typeChanges(): array
+    {
+        return [
+            ['text', '7.50', 'number', '9.90', '7.50', '7,50'],
+            ['text', '7,50', 'number', '9.90', '7.50', '7,50'],
+            ['text', '1.234', 'number', '9.90', '1234', '1.234'],
+            ['text', 'Hallo', 'number', '5', null],
+            ['text', 'Hallo', 'date', '2027-01-01', null],
+            ['text', 'Hallo', 'today', '', 'Hallo'],
+            ['number', '1234.5', 'text', 'y', '1.234,5', '1.234,5'],
+            ['number', '5', 'date', '2027-01-01', null],
+            ['date', '2027-06-30', 'text', 'y', '30. Juni 2027', '30. Juni 2027'],
+            ['date', '2027-06-30', 'yearsSince', '2000-01-01', '2027-06-30'],
+            ['date', '2027-06-30', 'number', '5', null],
+        ];
+    }
+
+    public function testValueLeftFromAnEarlierTypeSurvives(): void
+    {
+        $variable = $this->variable('ttoday', 'Hello', ['perSite' => true]);
         $german = $this->reload($variable, $this->otherSite);
         $german->rawValue = 'Hallo';
         $this->save($german);
 
-        $variable = $this->reload($variable);
-        $variable->variableType = 'number';
-        $variable->rawValue = '5';
-        $this->save($variable);
-        self::assertSame('5', $this->reload($variable, $this->otherSite)->getPlainText());
+        foreach ([['today', null], ['text', 'Hello again']] as [$type, $value]) {
+            $variable = $this->reload($variable);
+            $variable->variableType = $type;
+            $variable->rawValue = $value;
+            $this->save($variable);
+        }
+        self::assertSame('Hallo', $this->reload($variable, $this->otherSite)->getPlainText());
+    }
 
-        $german = $this->reload($variable, $this->otherSite);
-        $german->rawValue = '6';
-        $this->save($german);
-        self::assertSame('5', $this->reload($variable)->getPlainText());
+    public function testLinkUrlCannotContainVariables(): void
+    {
+        $variable = $this->variable('tlink', 'x');
+        $variable->linkUrl = 'tel:{var:tlink:value}';
+        self::assertFalse($variable->validate());
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('numbers')]

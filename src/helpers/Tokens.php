@@ -107,6 +107,22 @@ class Tokens
     }
 
     /**
+     * Returns whether Craft would replace some part of a text with something else.
+     */
+    public static function hasReferenceTags(string $text): bool
+    {
+        preg_match_all(Elements::REF_TAG_PATTERN, $text, $matches);
+
+        foreach ($matches['elementType'] as $type) {
+            if (Craft::$app->getElements()->getElementTypeByRefHandle($type) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Keeps Craft from treating curly braces in HTML as reference tags.
      */
     public static function escapeBraces(string $html): string
@@ -166,7 +182,7 @@ class Tokens
 
     public static function htmlToText(string $html): string
     {
-        $html = preg_replace('/<br\s*\/?>\n?/i', "\n", $html);
+        $html = preg_replace('/<br\s*\/?>(\r\n|\r|\n)?/i', "\n", $html);
         return html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 

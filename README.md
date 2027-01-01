@@ -73,7 +73,7 @@ The variable’s page lists the content that uses it.
 
 **CKEditor fields need no changes.** Their variables are resolved by Craft.
 
-**Plain Text fields** need the `variables` filter. It HTML-encodes the text and resolves the variables:
+**Plain Text fields and titles** need the `variables` filter. It HTML-encodes the text and resolves the variables:
 
 ```twig
 <p>{{ entry.summary|variables }}</p>
@@ -147,11 +147,20 @@ Everyone with access to the control panel can see and insert variables, because 
 
 If content still uses a variable, Craft asks what to do before deleting it. **Replace with the current text** writes the current value into the content, on all sites and in drafts. Links stay links in rich text, and become plain text elsewhere.
 
-Do the same for all variables before you uninstall the plugin. Back up your database first:
+If other people have such a page open, ask them to save and close it first. As always in Craft, saving an older copy of a page overwrites the newer one.
 
-```bash
-php craft evergreen-variables/tokens/flatten
-```
+Before you uninstall the plugin:
+
+1. Back up your database.
+2. Replace all variables with their current text:
+
+   ```bash
+   php craft evergreen-variables/tokens/flatten
+   ```
+
+3. Remove the `variables` and `variablesText` filters, the `@variables` directive and `craft.evergreen` from your templates and queries. Pages that still use them stop working once the plugin is gone.
+
+Uninstalling deletes the variables, and installing the plugin again doesn’t bring them back. Content that still has tokens isn’t changed, but visitors will see the tokens.
 
 To replace a single variable, add its handle. To list where variables are used, run `php craft evergreen-variables/tokens/usage`.
 
@@ -159,6 +168,8 @@ The replacement covers titles, CKEditor fields and Plain Text fields. Older revi
 
 ## Good to know
 
+- A variable’s type can only be changed if the values on all sites fit the new type.
+- A value that contains one of Craft’s own reference tags, such as `{entry:5:title}`, is shown as it is. It can’t be replaced with its text, because Craft would then turn it into something else.
 - A variable’s handle can’t be changed while content uses it.
 - Craft’s search finds entries by the text stored in them, so searching for a variable’s value doesn’t find the pages that use it. The variable’s own page does.
 - Only `value` and `link` are meant for tokens. Other attributes, such as `{var:supportPhone:rawValue}`, are output by Craft without HTML-encoding.

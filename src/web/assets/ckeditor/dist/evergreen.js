@@ -272,6 +272,10 @@ export class EvergreenVariables extends Plugin {
     const {model} = this.editor;
     model.change((writer) => {
       const attributes = Object.fromEntries(model.document.selection.getAttributes());
+      if (attributes.linkHref) {
+        // A link can’t contain another one
+        token = token.replace(/:link(?=[ |}])/, ':value');
+      }
       model.insertObject(writer.createElement(MODEL, {...attributes, token}), null, null, {setSelection: 'after'});
     });
   }

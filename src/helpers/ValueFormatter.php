@@ -59,10 +59,50 @@ class ValueFormatter
         // Keep the decimals that were typed in, unless told otherwise
         $decimals ??= strlen(explode('.', $value)[1] ?? '');
 
-        // The locale formatter rounds halves to the nearest even digit, which isn’t what people expect of prices
-        $rounded = number_format(round((float)$value, $decimals), $decimals, '.', '');
+        if (!preg_match('/^-?\d+(\.\d+)?$/', $value)) {
+            return $locale->getFormatter()->asDecimal(round((float)$value, $decimals), $decimals);
+        }
 
-        return $locale->getFormatter()->asDecimal($rounded, $decimals);
+        // The locale formatter rounds halves to the nearest even digit, which isn’t what people expect of prices
+        $rounded = self::round($value, $decimals);
+
+        if (strlen(preg_replace('/\D/', '', $rounded)) <= 15) {
+            return $locale->getFormatter()->asDecimal($rounded, $decimals);
+        }
+
+        // Longer numbers don’t fit in a float, which is what the formatter uses
+        [$integer, $fraction] = explode('.', ltrim($rounded, '-')) + [1 => ''];
+        $integer = preg_replace('/\B(?=(\d{3})+$)/', $locale->getNumberSymbol(Locale::SYMBOL_GROUPING_SEPARATOR), $integer);
+
+        return ($rounded[0] === '-' ? $locale->getNumberSymbol(Locale::SYMBOL_MINUS_SIGN) : '') . $integer .
+            ($fraction === '' ? '' : $locale->getNumberSymbol(Locale::SYMBOL_DECIMAL_SEPARATOR) . $fraction);
+    }
+
+    /**
+     * Rounds a plain number, halves away from zero, without losing any digits.
+     */
+    private static function round(string $value, int $decimals): string
+    {
+        $negative = $value[0] === '-';
+        [$integer, $fraction] = explode('.', ltrim($value, '-')) + [1 => ''];
+        $roundUp = ($fraction[$decimals] ?? '0') >= '5';
+        $digits = $integer . str_pad(substr($fraction, 0, $decimals), $decimals, '0');
+
+        if ($roundUp) {
+            for ($i = strlen($digits) - 1; $i >= 0 && $digits[$i] === '9'; $i--) {
+                $digits[$i] = '0';
+            }
+            if ($i < 0) {
+                $digits = "1$digits";
+            } else {
+                $digits[$i] = (string)((int)$digits[$i] + 1);
+            }
+        }
+
+        $integer = ltrim(substr($digits, 0, strlen($digits) - $decimals), '0') ?: '0';
+        $isZero = trim($digits, '0') === '';
+
+        return ($negative && !$isZero ? '-' : '') . $integer . ($decimals ? '.' . substr($digits, -$decimals) : '');
     }
 
     private static function date(?DateTimeImmutable $date, DateFormat $format, Locale $locale, string $timeZone): string

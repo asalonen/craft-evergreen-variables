@@ -160,6 +160,7 @@ class Flattener extends Component
         foreach ($variables as $id => $localized) {
             $updates = [];
             $changed = false;
+            $incomplete = false;
 
             foreach ($localized as $variable) {
                 $old = ['prefix' => $variable->prefix, 'rawValue' => $variable->rawValue, 'suffix' => $variable->suffix];
@@ -170,7 +171,12 @@ class Flattener extends Component
                     $old,
                 );
                 $changed = $changed || $new !== $old;
+                $incomplete = $incomplete || array_intersect(Tokens::findRefs(implode(' ', $new)), $refs);
                 $updates[$variable->siteId] = $new;
+            }
+
+            if ($incomplete) {
+                $failed++;
             }
 
             if (!$changed) {
@@ -206,7 +212,8 @@ class Flattener extends Component
 
         if (!array_key_exists($key, $this->resolved)) {
             $resolved = Tokens::resolve($token, $siteId);
-            $this->resolved[$key] = $resolved
+            // A value such as “{user:1:email}” is only text in a variable, but would come alive in the content
+            $this->resolved[$key] = $resolved && !Tokens::hasReferenceTags($resolved[0]->getPlainText())
                 ? (string)($resolved[1] ? $resolved[0]->getLink() : $resolved[0]->getValue())
                 : null;
         }

@@ -207,8 +207,11 @@ window.EvergreenVariables = (() => {
             input.setSelectionRange(input.value.length, input.value.length);
           }
           input.focus();
-          input.setRangeText(token, input.selectionStart, input.selectionEnd, 'end');
-          input.dispatchEvent(new Event('input', {bubbles: true}));
+          // Deprecated, but the only way that keeps the field’s undo history
+          if (!document.execCommand('insertText', false, token)) {
+            input.setRangeText(token, input.selectionStart, input.selectionEnd, 'end');
+            input.dispatchEvent(new Event('input', {bubbles: true}));
+          }
           input.dispatchEvent(new Event('change', {bubbles: true}));
         },
         onClose: () => {

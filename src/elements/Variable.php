@@ -60,8 +60,8 @@ class Variable extends Element
     private ?array $postedValues = null;
     private bool $invalidValue = false;
 
-    /** @var bool Whether the values of other sites make no sense after a change of type */
-    private bool $resetsOtherSites = false;
+    /** @var array{type:string,decimals:?int,dateFormat:string}|null The saved settings, if the type is being changed */
+    private ?array $previousSettings = null;
 
     /** @var array<int,true> The variables whose text is being resolved, so that they can’t go around in circles */
     private static array $resolving = [];
@@ -326,6 +326,7 @@ class Variable extends Element
             [['handle'], 'string', 'max' => 64],
             [['handle'], HandleValidator::class],
             [['handle'], 'validateHandle'],
+            [['variableType'], 'validateTypeChange'],
             [['variableType'], 'in', 'range' => array_column(VariableType::cases(), 'value')],
             [['dateFormat'], 'in', 'range' => array_column(DateFormat::cases(), 'value')],
             [['decimals'], 'integer', 'min' => 0, 'max' => 10],
@@ -377,8 +378,46 @@ class Variable extends Element
         }
     }
 
+    /**
+     * Sites with a value of their own keep it when the type changes, so it has to make sense as the new type.
+     */
+    public function validateTypeChange(): void
+    {
+        $previous = $this->perSite ? $this->changedSettings() : null;
+        if (!$previous) {
+            return;
+        }
+
+        $values = (new Query())
+            ->select(['siteId', 'rawValue'])
+            ->from([Install::VALUES])
+            ->where(['variableId' => $this->id])
+            ->andWhere(['not', ['siteId' => $this->siteId]])
+            ->andWhere(['not', ['rawValue' => null]])
+            ->all();
+        $names = [];
+
+        foreach ($values as $row) {
+            $site = Craft::$app->getSites()->getSiteById((int)$row['siteId'], true);
+            if ($site && $this->convertValue($row['rawValue'], $previous, Craft::$app->getI18n()->getLocaleById($site->language)) === null) {
+                $names[] = $site->getName();
+            }
+        }
+
+        if ($names) {
+            $this->addError('variableType', Craft::t('evergreen-variables', 'The value on these sites doesn’t fit this type: {sites}. Change it there first, or turn off “Different value on each site” to replace it.', [
+                'sites' => implode(', ', $names),
+            ]));
+        }
+    }
+
     public function validateLinkUrl(): void
     {
+        if (str_contains((string)$this->linkUrl, '{' . Tokens::REF_HANDLE . ':')) {
+            $this->addError('linkUrl', Craft::t('evergreen-variables', 'The link can’t contain other variables.'));
+            return;
+        }
+
         if (!Tokens::isAllowedUrl((string)$this->linkUrl)) {
             $this->addError('linkUrl', Craft::t('evergreen-variables', 'Start the link with https://, mailto:, tel:, sms: or a slash.'));
         }
@@ -403,6 +442,12 @@ class Variable extends Element
                     'example' => Craft::$app->getFormattingLocale()->getFormatter()->asDecimal(1234.5, 1),
                 ])
                 : Craft::t('evergreen-variables', 'Enter a date.'));
+            return;
+        }
+
+        // The database column holds 64 KB
+        if (strlen((string)$this->rawValue) > 65000) {
+            $this->addError('rawValue', Craft::t('evergreen-variables', 'Value is too long.'));
             return;
         }
 
@@ -518,15 +563,15 @@ class Variable extends Element
                 foreach (['rawValue', 'prefix', 'suffix', 'linkUrl'] as $attribute) {
                     $this->$attribute = $source->$attribute;
                 }
-            } elseif ($source->resetsOtherSites) {
-                $this->rawValue = $source->rawValue;
+            } elseif ($source->previousSettings) {
+                // Validation has made sure that there’s something to convert to
+                $this->rawValue = $this->rawValue === null
+                    ? $source->rawValue
+                    : $source->convertValue($this->rawValue, $source->previousSettings, $this->locale()) ?? $this->rawValue;
             }
         } elseif (!$this->propagating) {
-            $savedType = VariableType::tryFrom((string)$this->savedAttribute('type'));
-            $type = $this->getType();
-            // Any value makes sense as text, and the two date types can share theirs
-            $this->resetsOtherSites = $savedType && $savedType !== $type && $type !== VariableType::Text &&
-                !($savedType->usesDate() && $type->usesDate());
+            $this->rawValue = $this->rawValue === null ? null : preg_replace('/\r\n?/', "\n", $this->rawValue);
+            $this->previousSettings = $this->changedSettings();
         }
 
         return parent::beforeSave($isNew);
@@ -580,7 +625,7 @@ class Variable extends Element
         $posted = is_scalar($posted) ? trim((string)$posted) : '';
 
         if ($type === VariableType::Number && $posted !== '') {
-            $number = self::normalizeNumber($posted);
+            $number = self::normalizeNumber($posted, Craft::$app->getFormattingLocale());
             $this->invalidValue = $number === null;
             $this->rawValue = $number ?? $posted;
             return;
@@ -590,11 +635,10 @@ class Variable extends Element
     }
 
     /**
-     * Converts a number typed in the current user’s format to a plain one, e.g. `1 234,5` to `1234.5`.
+     * Converts a number typed in a locale’s format to a plain one, e.g. `1 234,5` to `1234.5`.
      */
-    private static function normalizeNumber(string $number): ?string
+    private static function normalizeNumber(string $number, Locale $locale): ?string
     {
-        $locale = Craft::$app->getFormattingLocale();
         $decimal = $locale->getNumberSymbol(Locale::SYMBOL_DECIMAL_SEPARATOR);
         $group = $locale->getNumberSymbol(Locale::SYMBOL_GROUPING_SEPARATOR);
 
@@ -607,6 +651,54 @@ class Variable extends Element
         }
 
         return preg_replace("/$group/u", '', $match[1]) . (isset($match[2]) ? ".$match[2]" : '');
+    }
+
+    /**
+     * Returns the saved settings if the type is about to change.
+     */
+    private function changedSettings(): ?array
+    {
+        $saved = $this->id ? (new Query())
+            ->select(['type', 'decimals', 'dateFormat'])
+            ->from([Install::VARIABLES])
+            ->where(['id' => $this->id])
+            ->one() : null;
+
+        return $saved && $saved['type'] !== $this->variableType ? $saved : null;
+    }
+
+    /**
+     * Converts another site’s value to this variable’s type, or returns null if that’s not possible.
+     */
+    private function convertValue(string $value, array $previous, Locale $locale): ?string
+    {
+        $from = VariableType::tryFrom($previous['type']) ?? VariableType::Text;
+        $to = $this->getType();
+
+        if ($to === VariableType::Today) {
+            // Not shown, but it’s there if the type gets changed back
+            return $value;
+        }
+
+        if ($to === VariableType::Text) {
+            // What visitors saw until now. The value of a “Today’s date” variable is left from its earlier type.
+            return $from === VariableType::Today ? $value : ValueFormatter::format(
+                $from,
+                $value,
+                $locale,
+                Craft::$app->getTimeZone(),
+                $previous['decimals'] === null ? null : (int)$previous['decimals'],
+                DateFormat::tryFrom($previous['dateFormat']) ?? DateFormat::Long,
+            );
+        }
+
+        if ($to === VariableType::Number) {
+            // In German text, 1.234 is more than a thousand
+            return ($from === VariableType::Number ? null : self::normalizeNumber(trim($value), $locale))
+                ?? (is_numeric($value) ? $value : null);
+        }
+
+        return ValueFormatter::parseDate($value, new \DateTimeZone('UTC')) ? $value : null;
     }
 
     private function mentionsItself(): bool

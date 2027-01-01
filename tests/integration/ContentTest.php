@@ -138,6 +138,36 @@ class ContentTest extends TestCase
         self::assertSame('<p>{var:tlimited:value}</p>', $this->reload($page)->body->getRawContent());
     }
 
+    public function testLineBreaksStayAsTheyAre(): void
+    {
+        $variable = $this->variable('tlines', "Line 1\r\nLine 2\n\nLine 4");
+        $expected = "Line 1\nLine 2\n\nLine 4";
+        self::assertSame($expected, $this->reload($variable)->rawValue);
+        self::assertSame($expected, $this->render('{{ text|variablesText|raw }}', ['text' => '{var:tlines:value}']));
+
+        $page = $this->page('<p>{var:tlines:value}</p>', '{var:tlines:value}');
+        $html = (string)$this->reload($page)->body;
+        self::assertSame(0, Plugin::getInstance()->flattener->flatten([$variable])['failed']);
+        self::assertSame($expected, $this->reload($page)->summary);
+        self::assertSame($html, (string)$this->reload($page)->body);
+    }
+
+    public function testFlattenDoesNotCreateReferenceTags(): void
+    {
+        $variable = $this->variable('tref', 'Write {user:1:email}');
+        $harmless = $this->variable('tharmless', 'A {b} {c:d:e}');
+        $outer = $this->variable('touter', 'x {var:tref:value}');
+        $page = $this->page('<p>{var:tref:value} {var:tharmless:value}</p>', '{var:tref:value}');
+
+        // The content is left alone, and reported
+        self::assertSame(3, Plugin::getInstance()->flattener->flatten([$variable])['failed']);
+        self::assertSame('<p>{var:tref:value} {var:tharmless:value}</p>', $this->reload($page)->body->getRawContent());
+        self::assertSame('x {var:tref:value}', $this->reload($outer)->rawValue);
+
+        Plugin::getInstance()->flattener->flatten([$harmless]);
+        self::assertSame('<p>Write &#123;user:1:email} A {b} {c:d:e}</p>', (string)$this->reload($page)->body);
+    }
+
     public function testFlattenSkipsTitlesThatWouldBeTooLong(): void
     {
         $variable = $this->variable('tlong', str_repeat('x', 300));

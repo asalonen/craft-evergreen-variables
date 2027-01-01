@@ -93,7 +93,7 @@ class VariablesController extends Controller
         $result = Plugin::getInstance()->flattener->flatten($variables, Craft::$app->getUser()->getIdentity());
 
         if ($result['failed'] > 0) {
-            return $this->asFailure(Craft::t('evergreen-variables', 'Updated {replaced, number} places, but {failed, number} still use the variable. You may not have permission to edit them.', $result));
+            return $this->asFailure(Craft::t('evergreen-variables', 'Updated {replaced, number} places, but {failed, number} still use the variable. You may not have permission to edit them, or the value contains a Craft reference tag.', $result));
         }
 
         return $this->asJson([
