@@ -1,17 +1,17 @@
 <?php
 
-namespace halfpage\evergreentests\integration;
+namespace smallhinge\evergreentests\integration;
 
 use Craft;
 use craft\elements\Entry;
 use craft\elements\GlobalSet;
 use craft\elements\User;
 use craft\web\View;
-use halfpage\evergreen\elements\deletionblockers\UsageBlocker;
+use smallhinge\evergreen\elements\deletionblockers\UsageBlocker;
 use craft\elements\ElementCollection;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\gql\VariablesDirective;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\gql\VariablesDirective;
+use smallhinge\evergreen\Plugin;
 
 class ContentTest extends TestCase
 {

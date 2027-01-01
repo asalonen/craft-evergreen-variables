@@ -1,8 +1,8 @@
 <?php
 
-namespace halfpage\evergreentests\unit;
+namespace smallhinge\evergreentests\unit;
 
-use halfpage\evergreen\helpers\Tokens;
+use smallhinge\evergreen\helpers\Tokens;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

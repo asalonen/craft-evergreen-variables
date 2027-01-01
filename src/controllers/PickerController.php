@@ -1,10 +1,10 @@
 <?php
 
-namespace halfpage\evergreen\controllers;
+namespace smallhinge\evergreen\controllers;
 
 use Craft;
 use craft\web\Controller;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\Plugin;
 use yii\web\BadRequestHttpException;
 use yii\web\Response;
 

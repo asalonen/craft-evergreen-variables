@@ -1,9 +1,9 @@
 <?php
 
-namespace halfpage\evergreen\web\assets\ckeditor;
+namespace smallhinge\evergreen\web\assets\ckeditor;
 
 use craft\ckeditor\web\assets\BaseCkeditorPackageAsset;
-use halfpage\evergreen\web\assets\picker\PickerAsset;
+use smallhinge\evergreen\web\assets\picker\PickerAsset;
 
 /**
  * Adds the “Insert variable” button to CKEditor fields.
@@ -15,7 +15,7 @@ class CkeditorVariablesAsset extends BaseCkeditorPackageAsset
     public $js = [
         ['evergreen.js', 'type' => 'module'],
     ];
-    public string $namespace = '@halfpage/ckeditor5-evergreen-variables';
+    public string $namespace = '@smallhinge/ckeditor5-evergreen-variables';
     public array $pluginNames = ['EvergreenVariables'];
     public array $toolbarItems = ['evergreenVariable'];
 }

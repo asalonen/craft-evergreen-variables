@@ -1,14 +1,14 @@
 <?php
 
-namespace halfpage\evergreen\helpers;
+namespace smallhinge\evergreen\helpers;
 
 use craft\i18n\Locale;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use halfpage\evergreen\enums\DateFormat;
-use halfpage\evergreen\enums\VariableType;
+use smallhinge\evergreen\enums\DateFormat;
+use smallhinge\evergreen\enums\VariableType;
 
 /**
  * Turns a stored value into the plain text that visitors see.

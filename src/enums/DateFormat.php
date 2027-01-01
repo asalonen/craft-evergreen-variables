@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen\enums;
+namespace smallhinge\evergreen\enums;
 
 use Craft;
 

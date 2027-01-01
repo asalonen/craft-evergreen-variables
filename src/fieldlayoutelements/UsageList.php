@@ -1,12 +1,12 @@
 <?php
 
-namespace halfpage\evergreen\fieldlayoutelements;
+namespace smallhinge\evergreen\fieldlayoutelements;
 
 use Craft;
 use craft\base\ElementInterface;
 use craft\fieldlayoutelements\BaseUiElement;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\Plugin;
 
 /**
  * Lists the content that mentions a variable.

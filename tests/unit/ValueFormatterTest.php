@@ -1,12 +1,12 @@
 <?php
 
-namespace halfpage\evergreentests\unit;
+namespace smallhinge\evergreentests\unit;
 
 use craft\i18n\Locale;
 use DateTimeImmutable;
-use halfpage\evergreen\enums\DateFormat;
-use halfpage\evergreen\enums\VariableType;
-use halfpage\evergreen\helpers\ValueFormatter;
+use smallhinge\evergreen\enums\DateFormat;
+use smallhinge\evergreen\enums\VariableType;
+use smallhinge\evergreen\helpers\ValueFormatter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

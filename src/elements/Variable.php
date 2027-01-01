@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen\elements;
+namespace smallhinge\evergreen\elements;
 
 use Craft;
 use craft\base\Element;
@@ -19,15 +19,15 @@ use craft\helpers\UrlHelper;
 use craft\i18n\Locale;
 use craft\models\FieldLayout;
 use craft\validators\HandleValidator;
-use halfpage\evergreen\elements\db\VariableQuery;
-use halfpage\evergreen\elements\deletionblockers\UsageBlocker;
-use halfpage\evergreen\enums\DateFormat;
-use halfpage\evergreen\enums\VariableType;
-use halfpage\evergreen\helpers\EditLayout;
-use halfpage\evergreen\helpers\Tokens;
-use halfpage\evergreen\helpers\ValueFormatter;
-use halfpage\evergreen\migrations\Install;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\db\VariableQuery;
+use smallhinge\evergreen\elements\deletionblockers\UsageBlocker;
+use smallhinge\evergreen\enums\DateFormat;
+use smallhinge\evergreen\enums\VariableType;
+use smallhinge\evergreen\helpers\EditLayout;
+use smallhinge\evergreen\helpers\Tokens;
+use smallhinge\evergreen\helpers\ValueFormatter;
+use smallhinge\evergreen\migrations\Install;
+use smallhinge\evergreen\Plugin;
 use Twig\Markup;
 
 /**

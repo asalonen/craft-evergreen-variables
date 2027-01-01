@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen;
+namespace smallhinge\evergreen;
 
 use Craft;
 use craft\base\Model;
@@ -22,16 +22,16 @@ use craft\services\Sites;
 use craft\services\UserPermissions;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\gql\VariablesDirective;
-use halfpage\evergreen\models\Settings;
-use halfpage\evergreen\services\Flattener;
-use halfpage\evergreen\services\Picker;
-use halfpage\evergreen\services\Usage;
-use halfpage\evergreen\web\assets\ckeditor\CkeditorVariablesAsset;
-use halfpage\evergreen\web\assets\picker\PickerAsset;
-use halfpage\evergreen\web\twig\EvergreenVariable;
-use halfpage\evergreen\web\twig\Extension;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\gql\VariablesDirective;
+use smallhinge\evergreen\models\Settings;
+use smallhinge\evergreen\services\Flattener;
+use smallhinge\evergreen\services\Picker;
+use smallhinge\evergreen\services\Usage;
+use smallhinge\evergreen\web\assets\ckeditor\CkeditorVariablesAsset;
+use smallhinge\evergreen\web\assets\picker\PickerAsset;
+use smallhinge\evergreen\web\twig\EvergreenVariable;
+use smallhinge\evergreen\web\twig\Extension;
 use yii\base\Event;
 
 /**

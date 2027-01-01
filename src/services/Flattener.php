@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen\services;
+namespace smallhinge\evergreen\services;
 
 use Craft;
 use craft\base\ElementInterface;
@@ -9,10 +9,10 @@ use craft\db\Table;
 use craft\elements\User;
 use craft\helpers\Db;
 use craft\htmlfield\HtmlFieldData;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\helpers\Tokens;
-use halfpage\evergreen\migrations\Install;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\helpers\Tokens;
+use smallhinge\evergreen\migrations\Install;
+use smallhinge\evergreen\Plugin;
 use RuntimeException;
 use Throwable;
 use yii\base\Component;

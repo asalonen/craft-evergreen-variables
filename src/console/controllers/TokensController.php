@@ -1,12 +1,12 @@
 <?php
 
-namespace halfpage\evergreen\console\controllers;
+namespace smallhinge\evergreen\console\controllers;
 
 use craft\console\Controller;
 use craft\helpers\Console;
 use craft\helpers\Db;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\Plugin;
 use yii\console\ExitCode;
 
 /**

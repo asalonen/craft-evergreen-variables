@@ -1,5 +1,5 @@
 {
-  "name": "halfpage/craft-evergreen-variables",
+  "name": "smallhinge/craft-evergreen-variables",
   "description": "Reusable values for CKEditor and plain text fields. Change a price, phone number or rate once and every page that mentions it follows.",
   "type": "craft-plugin",
   "license": "proprietary",
@@ -34,19 +34,19 @@
   },
   "autoload": {
     "psr-4": {
-      "halfpage\\evergreen\\": "src/"
+      "smallhinge\\evergreen\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "halfpage\\evergreentests\\": "tests/"
+      "smallhinge\\evergreentests\\": "tests/"
     }
   },
   "extra": {
     "handle": "evergreen-variables",
     "name": "Evergreen Variables",
-    "class": "halfpage\\evergreen\\Plugin",
-    "developer": "Halfpage",
+    "class": "smallhinge\\evergreen\\Plugin",
+    "developer": "Smallhinge",
     "documentationUrl": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/blob/main/README.md"
   },
   "config": {

@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen\models;
+namespace smallhinge\evergreen\models;
 
 use craft\base\Model;
 

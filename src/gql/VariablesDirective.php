@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen\gql;
+namespace smallhinge\evergreen\gql;
 
 use craft\base\ElementInterface;
 use craft\gql\base\Directive;
@@ -10,7 +10,7 @@ use GraphQL\Type\Definition\Directive as GqlDirective;
 use GraphQL\Type\Definition\FieldArgument;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
-use halfpage\evergreen\helpers\Tokens;
+use smallhinge\evergreen\helpers\Tokens;
 
 /**
  * Resolves the variables in Plain Text fields. Unlike Craft’s `@parseRefs`, this uses the site of the queried element.

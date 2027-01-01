@@ -1,9 +1,9 @@
 <?php
 
-namespace halfpage\evergreen\web\twig;
+namespace smallhinge\evergreen\web\twig;
 
 use craft\htmlfield\HtmlFieldData;
-use halfpage\evergreen\helpers\Tokens;
+use smallhinge\evergreen\helpers\Tokens;
 use Twig\Extension\AbstractExtension;
 use Twig\Markup;
 use Twig\TwigFilter;

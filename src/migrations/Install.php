@@ -1,11 +1,11 @@
 <?php
 
-namespace halfpage\evergreen\migrations;
+namespace smallhinge\evergreen\migrations;
 
 use Craft;
 use craft\db\Migration;
 use craft\db\Table as CraftTable;
-use halfpage\evergreen\elements\Variable;
+use smallhinge\evergreen\elements\Variable;
 
 class Install extends Migration
 {

@@ -1,10 +1,10 @@
 <?php
 
-namespace halfpage\evergreen\web\twig;
+namespace smallhinge\evergreen\web\twig;
 
 use craft\helpers\Db;
-use halfpage\evergreen\elements\db\VariableQuery;
-use halfpage\evergreen\elements\Variable;
+use smallhinge\evergreen\elements\db\VariableQuery;
+use smallhinge\evergreen\elements\Variable;
 
 /**
  * Available in templates as `craft.evergreen`.

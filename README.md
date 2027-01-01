@@ -32,7 +32,7 @@ Evergreen Variables keeps each value in one place. Editors insert it into CKEdit
 Open **Plugin Store** in your control panel, search for “Evergreen Variables” and click **Install**. Or use Composer:
 
 ```bash
-composer require halfpage/craft-evergreen-variables
+composer require smallhinge/craft-evergreen-variables
 php craft plugin/install evergreen-variables
 ```
 

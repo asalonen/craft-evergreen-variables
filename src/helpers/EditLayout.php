@@ -1,14 +1,14 @@
 <?php
 
-namespace halfpage\evergreen\helpers;
+namespace smallhinge\evergreen\helpers;
 
 use Craft;
 use craft\fieldlayoutelements\TitleField;
 use craft\models\FieldLayout;
 use craft\models\FieldLayoutTab;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\fieldlayoutelements\UsageList;
-use halfpage\evergreen\fieldlayoutelements\VariableForm;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\fieldlayoutelements\UsageList;
+use smallhinge\evergreen\fieldlayoutelements\VariableForm;
 
 /**
  * Builds the fixed field layout of the variable edit screen.

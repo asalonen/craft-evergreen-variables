@@ -1,11 +1,11 @@
 <?php
 
-namespace halfpage\evergreen\elements\db;
+namespace smallhinge\evergreen\elements\db;
 
 use craft\elements\db\ElementQuery;
 use craft\helpers\Db;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\migrations\Install;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\migrations\Install;
 
 /**
  * @method Variable|array|null one($db = null)

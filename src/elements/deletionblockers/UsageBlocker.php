@@ -1,12 +1,12 @@
 <?php
 
-namespace halfpage\evergreen\elements\deletionblockers;
+namespace smallhinge\evergreen\elements\deletionblockers;
 
 use Craft;
 use craft\elements\deletionblockers\BaseDeletionBlocker;
 use craft\helpers\Html;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\Plugin;
 
 /**
  * Warns before deleting variables that content still uses.

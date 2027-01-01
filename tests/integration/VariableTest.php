@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreentests\integration;
+namespace smallhinge\evergreentests\integration;
 
 use Craft;
 use craft\enums\CmsEdition;
@@ -9,9 +9,9 @@ use craft\elements\User;
 use craft\models\Site;
 use craft\queue\jobs\PropagateElements;
 use craft\queue\Queue;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\enums\VariableType;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\enums\VariableType;
+use smallhinge\evergreen\Plugin;
 use yii\base\Event;
 use yii\queue\PushEvent;
 

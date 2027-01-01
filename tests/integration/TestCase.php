@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreentests\integration;
+namespace smallhinge\evergreentests\integration;
 
 use Craft;
 use craft\base\Element;
@@ -8,8 +8,8 @@ use craft\elements\Entry;
 use craft\elements\User;
 use craft\models\Section;
 use craft\models\Site;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\Plugin;
 use yii\db\Transaction;
 
 /**

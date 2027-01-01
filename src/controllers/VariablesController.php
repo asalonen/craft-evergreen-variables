@@ -1,13 +1,13 @@
 <?php
 
-namespace halfpage\evergreen\controllers;
+namespace smallhinge\evergreen\controllers;
 
 use Craft;
 use craft\helpers\App;
 use craft\helpers\Cp;
 use craft\web\Controller;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\Plugin;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 

@@ -1,14 +1,14 @@
 <?php
 
-namespace halfpage\evergreen\helpers;
+namespace smallhinge\evergreen\helpers;
 
 use Craft;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Html;
 use craft\helpers\StringHelper;
 use craft\services\Elements;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\Plugin;
 
 /**
  * Helpers for the reference tags that variables are stored as, e.g. `{var:phone:value}`.

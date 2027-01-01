@@ -1,11 +1,11 @@
 <?php
 
-namespace halfpage\evergreen\web\assets\picker;
+namespace smallhinge\evergreen\web\assets\picker;
 
 use craft\web\AssetBundle;
 use craft\web\assets\cp\CpAsset;
 use craft\web\View;
-use halfpage\evergreen\elements\Variable;
+use smallhinge\evergreen\elements\Variable;
 
 /**
  * The list of variables shared by rich text and plain text fields.

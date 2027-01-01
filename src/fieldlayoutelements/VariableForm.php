@@ -1,14 +1,14 @@
 <?php
 
-namespace halfpage\evergreen\fieldlayoutelements;
+namespace smallhinge\evergreen\fieldlayoutelements;
 
 use Craft;
 use craft\base\ElementInterface;
 use craft\fieldlayoutelements\BaseUiElement;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\enums\DateFormat;
-use halfpage\evergreen\enums\VariableType;
-use halfpage\evergreen\helpers\ValueFormatter;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\enums\DateFormat;
+use smallhinge\evergreen\enums\VariableType;
+use smallhinge\evergreen\helpers\ValueFormatter;
 
 /**
  * The part of the variable edit form that depends on the variable’s type.

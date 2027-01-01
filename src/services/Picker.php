@@ -1,6 +1,6 @@
 <?php
 
-namespace halfpage\evergreen\services;
+namespace smallhinge\evergreen\services;
 
 use Craft;
 use craft\base\ElementInterface;
@@ -13,9 +13,9 @@ use craft\fields\Link;
 use craft\fields\Number;
 use craft\fields\PlainText;
 use craft\helpers\StringHelper;
-use halfpage\evergreen\elements\Variable;
-use halfpage\evergreen\helpers\Tokens;
-use halfpage\evergreen\Plugin;
+use smallhinge\evergreen\elements\Variable;
+use smallhinge\evergreen\helpers\Tokens;
+use smallhinge\evergreen\Plugin;
 use yii\base\Component;
 
 /**
