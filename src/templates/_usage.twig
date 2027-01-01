@@ -1,0 +1,22 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% set list %}
+  {% if elements %}
+    <ul class="chips">
+      {% for element in elements %}
+        <li>{{ elementChip(element, {hyperlink: true}) }}</li>
+      {% endfor %}
+    </ul>
+    {% if count > elements|length %}
+      <p class="light">{{ 'Used in {count, plural, =1{# place} other{# places}} in total, nested content included.'|t('evergreen-variables', {count: count}) }}</p>
+    {% endif %}
+  {% else %}
+    <p class="light">{{ 'No content uses this variable yet.'|t('evergreen-variables') }}</p>
+  {% endif %}
+{% endset %}
+
+{{ forms.field({
+  label: 'Used in'|t('evergreen-variables'),
+  id: 'evergreen-usage',
+  fieldset: true,
+}, list) }}

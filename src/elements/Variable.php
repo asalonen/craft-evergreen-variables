@@ -1,0 +1,591 @@
+<?php
+
+namespace halfpage\evergreen\elements;
+
+use Craft;
+use craft\base\Element;
+use craft\db\Query;
+use craft\elements\actions\Delete;
+use craft\elements\actions\Edit;
+use craft\elements\actions\Restore;
+use craft\elements\ElementCollection;
+use craft\elements\User;
+use craft\helpers\Cp;
+use craft\helpers\DateTimeHelper;
+use craft\helpers\Db;
+use craft\helpers\Html;
+use craft\helpers\StringHelper;
+use craft\helpers\UrlHelper;
+use craft\i18n\Locale;
+use craft\models\FieldLayout;
+use craft\validators\HandleValidator;
+use halfpage\evergreen\elements\db\VariableQuery;
+use halfpage\evergreen\elements\deletionblockers\UsageBlocker;
+use halfpage\evergreen\enums\DateFormat;
+use halfpage\evergreen\enums\VariableType;
+use halfpage\evergreen\helpers\EditLayout;
+use halfpage\evergreen\helpers\Tokens;
+use halfpage\evergreen\helpers\ValueFormatter;
+use halfpage\evergreen\migrations\Install;
+use halfpage\evergreen\Plugin;
+use Twig\Markup;
+
+/**
+ * A reusable value.
+ *
+ * Content refers to variables with Craft’s own reference tags: `{var:handle:value}` outputs [[getValue()]], and
+ * `{var:handle:link}` outputs [[getLink()]].
+ *
+ * @property-read Markup $value The formatted value, HTML-encoded
+ * @property-read string $plainText The formatted value as plain text
+ */
+class Variable extends Element
+{
+    public ?string $handle = null;
+    public ?string $groupName = null;
+    public string $variableType = VariableType::Text->value;
+    public ?int $decimals = null;
+    public string $dateFormat = DateFormat::Long->value;
+
+    /** @var bool Whether each site has its own value */
+    public bool $perSite = false;
+
+    /** @var string|null The stored value: text, a plain number (`1234.5`), or a date (`2027-01-31`) */
+    public ?string $rawValue = null;
+    public ?string $prefix = null;
+    public ?string $suffix = null;
+    public ?string $linkUrl = null;
+
+    /** @var array<string,mixed>|null Values posted from the edit form, indexed by variable type */
+    private ?array $postedValues = null;
+    private bool $invalidValue = false;
+
+    public static function displayName(): string
+    {
+        return Craft::t('evergreen-variables', 'Variable');
+    }
+
+    public static function lowerDisplayName(): string
+    {
+        return Craft::t('evergreen-variables', 'variable');
+    }
+
+    public static function pluralDisplayName(): string
+    {
+        return Craft::t('evergreen-variables', 'Variables');
+    }
+
+    public static function pluralLowerDisplayName(): string
+    {
+        return Craft::t('evergreen-variables', 'variables');
+    }
+
+    public static function refHandle(): ?string
+    {
+        return Tokens::REF_HANDLE;
+    }
+
+    public static function hasTitles(): bool
+    {
+        return true;
+    }
+
+    public static function isLocalized(): bool
+    {
+        return true;
+    }
+
+    public static function find(): VariableQuery
+    {
+        return new VariableQuery(static::class);
+    }
+
+    public static function deletionBlockers(ElementCollection $elements, bool $hardDelete): array
+    {
+        return [
+            ...parent::deletionBlockers($elements, $hardDelete),
+            new UsageBlocker($elements, $hardDelete),
+        ];
+    }
+
+    /**
+     * Returns the names of all variable groups.
+     *
+     * @return string[]
+     */
+    public static function groupNames(): array
+    {
+        return (new Query())
+            ->select(['v.groupName'])
+            ->distinct()
+            ->from(['v' => Install::VARIABLES])
+            ->innerJoin(['e' => '{{%elements}}'], '[[e.id]] = [[v.id]]')
+            ->where(['e.dateDeleted' => null])
+            ->andWhere(['not', ['v.groupName' => null]])
+            ->orderBy(['v.groupName' => SORT_ASC])
+            ->column();
+    }
+
+    protected static function defineSources(string $context): array
+    {
+        $sources = [
+            [
+                'key' => '*',
+                'label' => Craft::t('evergreen-variables', 'All variables'),
+                'defaultSort' => ['title', 'asc'],
+            ],
+        ];
+
+        $groups = static::groupNames();
+        if ($groups) {
+            $sources[] = ['heading' => Craft::t('evergreen-variables', 'Groups')];
+            foreach ($groups as $group) {
+                $sources[] = [
+                    'key' => 'group:' . md5($group),
+                    'label' => $group,
+                    'criteria' => ['groupName' => Db::escapeParam($group)],
+                    'defaultSort' => ['title', 'asc'],
+                ];
+            }
+        }
+
+        return $sources;
+    }
+
+    protected static function defineActions(string $source): array
+    {
+        return [Edit::class, Delete::class, Restore::class];
+    }
+
+    protected static function defineSortOptions(): array
+    {
+        return [
+            'title' => Craft::t('app', 'Title'),
+            'handle' => Craft::t('app', 'Handle'),
+            [
+                'label' => Craft::t('app', 'Date Updated'),
+                'orderBy' => 'dateUpdated',
+                'attribute' => 'dateUpdated',
+                'defaultDir' => 'desc',
+            ],
+        ];
+    }
+
+    protected static function defineTableAttributes(): array
+    {
+        return [
+            'currentValue' => ['label' => Craft::t('evergreen-variables', 'Value')],
+            'token' => ['label' => Craft::t('evergreen-variables', 'Token')],
+            'usage' => ['label' => Craft::t('evergreen-variables', 'Used in')],
+            'variableType' => ['label' => Craft::t('app', 'Type')],
+            'groupName' => ['label' => Craft::t('evergreen-variables', 'Group')],
+            'dateUpdated' => ['label' => Craft::t('app', 'Date Updated')],
+        ];
+    }
+
+    protected static function defineDefaultTableAttributes(string $source): array
+    {
+        return ['currentValue', 'token', 'usage', 'dateUpdated'];
+    }
+
+    protected static function defineSearchableAttributes(): array
+    {
+        return ['handle', 'groupName', 'rawValue'];
+    }
+
+    public function getType(): VariableType
+    {
+        return VariableType::tryFrom($this->variableType) ?? VariableType::Text;
+    }
+
+    /**
+     * Returns the formatted value as plain text.
+     */
+    public function getPlainText(): string
+    {
+        return ValueFormatter::format(
+            $this->getType(),
+            $this->rawValue,
+            $this->locale(),
+            Craft::$app->getTimeZone(),
+            $this->decimals,
+            DateFormat::tryFrom($this->dateFormat) ?? DateFormat::Long,
+            (string)$this->prefix,
+            (string)$this->suffix,
+        );
+    }
+
+    /**
+     * Returns the formatted value, safe for output in HTML.
+     */
+    public function getValue(): Markup
+    {
+        return new Markup(nl2br(Html::encode($this->getPlainText())), Craft::$app->charset);
+    }
+
+    /**
+     * Returns the formatted value, linked if the variable has a link URL.
+     */
+    public function getLink(): ?Markup
+    {
+        $value = $this->getValue();
+
+        if (!$this->linkUrl || !Tokens::isAllowedUrl($this->linkUrl)) {
+            return $value;
+        }
+
+        return new Markup(Html::a((string)$value, $this->linkUrl), Craft::$app->charset);
+    }
+
+    public function getToken(string $attribute = 'value'): string
+    {
+        return Tokens::make((string)$this->handle, $attribute);
+    }
+
+    public function getRef(): ?string
+    {
+        return $this->handle;
+    }
+
+    public function getSupportedSites(): array
+    {
+        return Craft::$app->getSites()->getAllSiteIds(true);
+    }
+
+    public function getFieldLayout(): ?FieldLayout
+    {
+        return EditLayout::get();
+    }
+
+    /**
+     * Variable names are for editors, so they’re the same on every site.
+     */
+    public function getTitleTranslationKey(): string
+    {
+        return '';
+    }
+
+    public function getIsTitleTranslatable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Sets the values posted from the edit form, where each variable type has its own input.
+     */
+    public function setPostedValues(mixed $values): void
+    {
+        $this->postedValues = is_array($values) ? $values : null;
+    }
+
+    public function beforeValidate(): bool
+    {
+        $this->applyPostedValues();
+
+        foreach (['groupName', 'prefix', 'suffix', 'linkUrl', 'rawValue'] as $attribute) {
+            if ($this->$attribute === '') {
+                $this->$attribute = null;
+            }
+        }
+
+        return parent::beforeValidate();
+    }
+
+    protected function defineRules(): array
+    {
+        return [
+            ...parent::defineRules(),
+            [['title', 'handle', 'variableType', 'dateFormat'], 'required'],
+            [['handle'], 'string', 'max' => 64],
+            [['handle'], HandleValidator::class],
+            [['handle'], 'validateHandle'],
+            [['variableType'], 'in', 'range' => array_column(VariableType::cases(), 'value')],
+            [['dateFormat'], 'in', 'range' => array_column(DateFormat::cases(), 'value')],
+            [['decimals'], 'integer', 'min' => 0, 'max' => 10],
+            [['groupName', 'prefix', 'suffix'], 'string', 'max' => 255],
+            [['linkUrl'], 'string', 'max' => 1024],
+            [['linkUrl'], 'validateLinkUrl'],
+            [['rawValue'], 'validateRawValue', 'skipOnEmpty' => false],
+            [['perSite'], 'boolean'],
+            [['postedValues'], 'safe'],
+        ];
+    }
+
+    public function attributeLabels(): array
+    {
+        return [
+            ...parent::attributeLabels(),
+            'title' => Craft::t('app', 'Name'),
+            'handle' => Craft::t('app', 'Handle'),
+            'rawValue' => Craft::t('evergreen-variables', 'Value'),
+            'linkUrl' => Craft::t('evergreen-variables', 'Link URL'),
+            'decimals' => Craft::t('evergreen-variables', 'Decimals'),
+        ];
+    }
+
+    public function validateHandle(): void
+    {
+        $conflict = static::find()
+            ->handle(Db::escapeParam($this->handle))
+            ->site('*')
+            ->status(null)
+            ->andWhere(['not', ['elements.id' => $this->id ?: 0]])
+            ->exists();
+
+        if ($conflict) {
+            $this->addError('handle', Craft::t('evergreen-variables', 'Another variable already uses this handle.'));
+            return;
+        }
+
+        // Content points to variables by handle, so renaming one that’s in use would break that content
+        $savedHandle = $this->savedHandle();
+        if (
+            $savedHandle !== null &&
+            $savedHandle !== $this->handle &&
+            Plugin::getInstance()->usage->count($savedHandle) > 0
+        ) {
+            $this->addError('handle', Craft::t('evergreen-variables', 'The handle can’t be changed from “{handle}” while content uses this variable.', [
+                'handle' => $savedHandle,
+            ]));
+        }
+    }
+
+    public function validateLinkUrl(): void
+    {
+        if (!Tokens::isAllowedUrl((string)$this->linkUrl)) {
+            $this->addError('linkUrl', Craft::t('evergreen-variables', 'Start the link with https://, mailto:, tel:, sms: or a slash.'));
+        }
+    }
+
+    public function validateRawValue(): void
+    {
+        $type = $this->getType();
+
+        if ($type === VariableType::Today) {
+            return;
+        }
+
+        if ($this->invalidValue) {
+            $this->addError('rawValue', $type === VariableType::Number
+                ? Craft::t('evergreen-variables', 'Value must be a number.')
+                : Craft::t('evergreen-variables', 'Value must be a date.'));
+            return;
+        }
+
+        if ($this->rawValue === null) {
+            $this->addError('rawValue', Craft::t('yii', '{attribute} cannot be blank.', [
+                'attribute' => $this->getAttributeLabel('rawValue'),
+            ]));
+            return;
+        }
+
+        $valid = match (true) {
+            $type === VariableType::Number => is_numeric($this->rawValue),
+            $type->usesDate() => ValueFormatter::parseDate($this->rawValue, new \DateTimeZone('UTC')) !== null,
+            default => true,
+        };
+
+        if (!$valid) {
+            $this->addError('rawValue', $type === VariableType::Number
+                ? Craft::t('evergreen-variables', 'Value must be a number.')
+                : Craft::t('evergreen-variables', 'Value must be a date.'));
+        }
+    }
+
+    public function canView(User $user): bool
+    {
+        // Values are shown in the editor to everyone who can write content, and to visitors on the site
+        return true;
+    }
+
+    public function canSave(User $user): bool
+    {
+        return $user->can($this->id ? Plugin::PERMISSION_SAVE : Plugin::PERMISSION_CREATE);
+    }
+
+    public function canDelete(User $user): bool
+    {
+        return $user->can(Plugin::PERMISSION_DELETE);
+    }
+
+    public function canDuplicate(User $user): bool
+    {
+        return false;
+    }
+
+    public function canCreateDrafts(User $user): bool
+    {
+        return false;
+    }
+
+    protected function cpEditUrl(): ?string
+    {
+        return UrlHelper::cpUrl("evergreen-variables/$this->id");
+    }
+
+    public function getPostEditUrl(): ?string
+    {
+        return UrlHelper::cpUrl('evergreen-variables');
+    }
+
+    protected function crumbs(): array
+    {
+        return [
+            [
+                'label' => static::pluralDisplayName(),
+                'url' => UrlHelper::cpUrl('evergreen-variables'),
+            ],
+        ];
+    }
+
+    protected function metadata(): array
+    {
+        return [
+            Craft::t('evergreen-variables', 'Current value') => fn() => Html::encode(StringHelper::truncate($this->getPlainText(), 80)),
+            Craft::t('evergreen-variables', 'Token') => fn() => Html::tag('code', Html::encode($this->getToken())),
+        ];
+    }
+
+    protected function attributeHtml(string $attribute): string
+    {
+        return match ($attribute) {
+            'currentValue' => Html::encode(StringHelper::truncate($this->getPlainText(), 60)),
+            'token' => Cp::renderTemplate('_includes/forms/copytextbtn.twig', [
+                'id' => 'token-' . $this->id . '-' . StringHelper::randomString(5),
+                'class' => ['code', 'small', 'light'],
+                'value' => $this->getToken(),
+            ]),
+            'usage' => $this->usageHtml(),
+            'variableType' => Html::encode($this->getType()->label()),
+            'groupName' => Html::encode((string)$this->groupName),
+            default => parent::attributeHtml($attribute),
+        };
+    }
+
+    public function beforeRestore(): bool
+    {
+        $taken = static::find()->handle(Db::escapeParam($this->handle))->site('*')->status(null)->exists();
+        return !$taken && parent::beforeRestore();
+    }
+
+    public function beforeSave(bool $isNew): bool
+    {
+        $this->applyPostedValues();
+
+        // Unless each site has its own value, all sites follow the one being saved
+        if ($this->propagating && $this->propagatingFrom instanceof self) {
+            $source = $this->propagatingFrom;
+            foreach (['handle', 'groupName', 'variableType', 'decimals', 'dateFormat', 'perSite'] as $attribute) {
+                $this->$attribute = $source->$attribute;
+            }
+            if (!$source->perSite || $this->isNewForSite) {
+                foreach (['rawValue', 'prefix', 'suffix', 'linkUrl'] as $attribute) {
+                    $this->$attribute = $source->$attribute;
+                }
+            }
+        }
+
+        return parent::beforeSave($isNew);
+    }
+
+    public function afterSave(bool $isNew): void
+    {
+        if (!$this->propagating) {
+            Db::upsert(Install::VARIABLES, [
+                'id' => $this->id,
+                'handle' => $this->handle,
+                'groupName' => $this->groupName,
+                'type' => $this->variableType,
+                'decimals' => $this->decimals,
+                'dateFormat' => $this->dateFormat,
+                'perSite' => $this->perSite,
+            ]);
+        }
+
+        Db::upsert(Install::VALUES, [
+            'variableId' => $this->id,
+            'siteId' => $this->siteId,
+            'rawValue' => $this->rawValue,
+            'prefix' => $this->prefix,
+            'suffix' => $this->suffix,
+            'linkUrl' => $this->linkUrl,
+        ]);
+
+        parent::afterSave($isNew);
+    }
+
+    private function applyPostedValues(): void
+    {
+        if ($this->postedValues === null) {
+            return;
+        }
+
+        $type = $this->getType();
+        $posted = $this->postedValues[$type->value] ?? null;
+        $this->postedValues = null;
+        $this->invalidValue = false;
+
+        if ($type->usesDate()) {
+            $isBlank = !$posted || (is_array($posted) && empty($posted['date']));
+            $date = $isBlank ? null : DateTimeHelper::toDateTime($posted, true);
+            $this->invalidValue = !$isBlank && !$date;
+            $this->rawValue = $date ? $date->format('Y-m-d') : null;
+            return;
+        }
+
+        $posted = is_scalar($posted) ? trim((string)$posted) : '';
+
+        if ($type === VariableType::Number && $posted !== '') {
+            $number = self::normalizeNumber($posted);
+            $this->invalidValue = $number === null;
+            $this->rawValue = $number ?? $posted;
+            return;
+        }
+
+        $this->rawValue = $posted === '' ? null : $posted;
+    }
+
+    /**
+     * Converts a number typed in the current user’s format to a plain one, e.g. `1 234,5` to `1234.5`.
+     */
+    private static function normalizeNumber(string $number): ?string
+    {
+        $locale = Craft::$app->getFormattingLocale();
+        $decimal = $locale->getNumberSymbol(Locale::SYMBOL_DECIMAL_SEPARATOR);
+        $group = $locale->getNumberSymbol(Locale::SYMBOL_GROUPING_SEPARATOR);
+
+        $number = preg_replace('/\s/u', '', $number);
+        $number = str_replace([$group, $decimal], ['', '.'], $number);
+
+        return preg_match('/^-?\d+(\.\d+)?$/', $number) ? $number : null;
+    }
+
+    private function savedHandle(): ?string
+    {
+        if (!$this->id) {
+            return null;
+        }
+
+        return (new Query())
+            ->select(['handle'])
+            ->from([Install::VARIABLES])
+            ->where(['id' => $this->id])
+            ->scalar() ?: null;
+    }
+
+    private function locale(): Locale
+    {
+        return Craft::$app->getI18n()->getLocaleById($this->getSite()->language);
+    }
+
+    private function usageHtml(): string
+    {
+        $count = Plugin::getInstance()->usage->count((string)$this->handle);
+
+        if ($count === 0) {
+            return Html::tag('span', Craft::t('evergreen-variables', 'Not used'), ['class' => 'light']);
+        }
+
+        return Html::encode(Craft::t('evergreen-variables', '{count, plural, =1{# place} other{# places}}', ['count' => $count]));
+    }
+}

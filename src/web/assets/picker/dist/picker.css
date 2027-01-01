@@ -1,0 +1,108 @@
+/* CKEditor resets the styles of everything inside its dropdowns. `:root` is repeated to outweigh that. */
+:root:root:root .evergreen-picker {
+  width: 340px;
+  max-width: 100%;
+}
+
+:root:root:root .evergreen-picker__search {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--gray-300, #a3afbb);
+  border-radius: 4px;
+  background: #fff;
+}
+
+:root:root:root .evergreen-picker__list {
+  max-height: 300px;
+  cursor: default;
+  margin-block-start: 8px;
+  overflow-y: auto;
+}
+
+:root:root:root .evergreen-picker .evergreen-picker__group {
+  display: block;
+  margin: 10px 8px 4px;
+  color: var(--medium-text-color, #596673);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root:root:root .evergreen-picker__row {
+  display: flex;
+  align-items: stretch;
+  border-radius: 4px;
+}
+
+:root:root:root .evergreen-picker__row:hover,
+:root:root:root .evergreen-picker__row:focus-within {
+  background: var(--gray-100, #e4edf6);
+}
+
+:root:root:root .evergreen-picker button.evergreen-picker__item {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 4px;
+  text-align: start;
+  cursor: pointer;
+}
+
+:root:root:root .evergreen-picker__label {
+  flex: none;
+  max-width: 60%;
+}
+
+:root:root:root .evergreen-picker__preview {
+  overflow: hidden;
+  color: var(--medium-text-color, #596673);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root:root:root .evergreen-picker button.evergreen-picker__link {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--link-color, #2563eb);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+:root:root:root .evergreen-picker button:focus-visible {
+  outline: 2px solid var(--link-color, #2563eb);
+  outline-offset: -2px;
+}
+
+:root:root:root .evergreen-picker__note {
+  margin: 8px;
+  color: var(--medium-text-color, #596673);
+}
+
+.evergreen-field__btn {
+  margin-block-start: 6px;
+}
+
+:root:root:root .evergreen-panel {
+  padding: 10px;
+}
+
+.ck.ck-content .evergreen-chip {
+  padding: 0 4px;
+  border-radius: 4px;
+  outline-offset: 1px;
+  background: #dcf3e3;
+  color: #14532d;
+}
+
+.ck.ck-content .evergreen-chip--link {
+  text-decoration: underline;
+}
+
+.ck.ck-content .evergreen-chip--missing {
+  background: #fde2e1;
+  color: #991b1b;
+}

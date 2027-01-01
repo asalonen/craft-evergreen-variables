@@ -1,0 +1,5 @@
+{{ variable.getFieldLayout().createForm(variable).render()|raw }}
+
+{% js %}
+  new Craft.HandleGenerator('#{{ 'title'|namespaceInputId }}', '#{{ 'handle'|namespaceInputId }}');
+{% endjs %}

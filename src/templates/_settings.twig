@@ -1,0 +1,44 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% if hasCkeditor %}
+  <div class="readable">
+    <p>{{ 'To use variables in rich text, edit your CKEditor fields and drag the “Insert variable” button to the toolbar.'|t('evergreen-variables') }}</p>
+  </div>
+  <hr>
+{% endif %}
+
+{% if fieldOptions %}
+  {{ forms.checkboxGroupField({
+    label: 'Plain Text fields'|t('evergreen-variables'),
+    instructions: 'Adds an “Insert variable” button to these fields. Output them with the `variables` filter in your templates.'|t('evergreen-variables'),
+    id: 'plainTextFields',
+    name: 'plainTextFields',
+    options: fieldOptions,
+    values: settings.plainTextFields,
+    disabled: readOnly,
+  }) }}
+{% endif %}
+
+{% if globalSetOptions %}
+  {{ forms.checkboxGroupField({
+    label: 'Global sets'|t('evergreen-variables'),
+    instructions: 'Lets editors also insert the values of these global sets’ fields.'|t('evergreen-variables'),
+    id: 'globalSets',
+    name: 'globalSets',
+    options: globalSetOptions,
+    values: settings.globalSets,
+    disabled: readOnly,
+  }) }}
+{% endif %}
+
+{% if singleOptions %}
+  {{ forms.checkboxGroupField({
+    label: 'Singles'|t('evergreen-variables'),
+    instructions: 'Lets editors also insert the values of these entries’ fields.'|t('evergreen-variables'),
+    id: 'singles',
+    name: 'singles',
+    options: singleOptions,
+    values: settings.singles,
+    disabled: readOnly,
+  }) }}
+{% endif %}

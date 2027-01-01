@@ -1,0 +1,8 @@
+{% set id = "evergreen-#{random()}" %}
+<div id="{{ id }}" class="evergreen-field">
+  {{ input|raw }}
+  <button type="button" class="btn small evergreen-field__btn" aria-haspopup="dialog">{{ 'Insert variable'|t('evergreen-variables') }}</button>
+</div>
+{% js %}
+  EvergreenVariables.initPlainTextField('{{ id|namespaceInputId }}', {{ siteId|json_encode|raw }});
+{% endjs %}

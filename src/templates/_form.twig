@@ -1,0 +1,184 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% set valueErrors = variable.getErrors('rawValue') %}
+
+{{ forms.textField({
+  label: 'Handle'|t('app'),
+  instructions: 'How content refers to this variable. It can’t be changed while content uses it.'|t('evergreen-variables'),
+  id: 'handle',
+  name: 'handle',
+  fieldAttributes: {data: {'error-key': 'handle'}},
+  class: 'code',
+  value: variable.handle,
+  required: true,
+  maxlength: 64,
+  autocorrect: false,
+  autocapitalize: false,
+  disabled: static,
+  errors: variable.getErrors('handle'),
+}) }}
+
+{{ forms.selectField({
+  label: 'Type'|t('app'),
+  id: 'variableType',
+  name: 'variableType',
+  fieldAttributes: {data: {'error-key': 'variableType'}},
+  options: typeOptions,
+  value: type,
+  toggle: true,
+  targetPrefix: 'evergreen-type-',
+  disabled: static,
+  errors: variable.getErrors('variableType'),
+}) }}
+
+<div id="evergreen-type-text" {% if type != 'text' %}class="hidden"{% endif %}>
+  {{ forms.textareaField({
+    label: 'Value'|t('evergreen-variables'),
+    id: 'value-text',
+    name: 'postedValues[text]',
+    fieldAttributes: {data: {'error-key': 'rawValue'}},
+    value: text,
+    rows: 2,
+    required: true,
+    disabled: static,
+    errors: type == 'text' ? valueErrors,
+  }) }}
+</div>
+
+<div id="evergreen-type-number" {% if type != 'number' %}class="hidden"{% endif %}>
+  {{ forms.textField({
+    label: 'Value'|t('evergreen-variables'),
+    instructions: 'Separators follow each site’s language when the number is shown.'|t('evergreen-variables'),
+    id: 'value-number',
+    name: 'postedValues[number]',
+    fieldAttributes: {data: {'error-key': 'rawValue'}},
+    value: number,
+    inputmode: 'decimal',
+    size: 20,
+    required: true,
+    disabled: static,
+    errors: type == 'number' ? valueErrors,
+  }) }}
+  {{ forms.textField({
+    label: 'Decimals'|t('evergreen-variables'),
+    instructions: 'Leave blank to show the decimals you typed.'|t('evergreen-variables'),
+    id: 'decimals',
+    name: 'decimals',
+    fieldAttributes: {data: {'error-key': 'decimals'}},
+    type: 'number',
+    min: 0,
+    max: 10,
+    size: 5,
+    value: variable.decimals,
+    disabled: static,
+    errors: variable.getErrors('decimals'),
+  }) }}
+</div>
+
+{% for dateType in ['date', 'yearsSince'] %}
+  <div id="evergreen-type-{{ dateType }}" {% if type != dateType %}class="hidden"{% endif %}>
+    {{ forms.dateField({
+      label: dateType == 'date' ? 'Date'|t('evergreen-variables') : 'Starting date'|t('evergreen-variables'),
+      instructions: dateType == 'yearsSince' ? 'The number of full years since this date. It goes up on its own every year.'|t('evergreen-variables'),
+      id: "value-#{dateType}",
+      name: "postedValues[#{dateType}]",
+      fieldAttributes: {data: {'error-key': 'rawValue'}},
+      value: type == dateType ? date,
+      required: true,
+      disabled: static,
+      errors: type == dateType ? valueErrors,
+    }) }}
+  </div>
+{% endfor %}
+
+<div id="evergreen-type-today" {% if type != 'today' %}class="hidden"{% endif %}></div>
+
+<div id="evergreen-date-format" {% if type not in ['date', 'today'] %}class="hidden"{% endif %}>
+  {{ forms.selectField({
+    label: 'Date format'|t('evergreen-variables'),
+    id: 'dateFormat',
+    name: 'dateFormat',
+    fieldAttributes: {data: {'error-key': 'dateFormat'}},
+    options: dateFormatOptions,
+    value: variable.dateFormat,
+    disabled: static,
+  }) }}
+</div>
+
+<div class="field" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: end;">
+  {{ forms.textField({
+    label: 'Text before'|t('evergreen-variables'),
+    instructions: 'Shown before the value, such as “$”.'|t('evergreen-variables'),
+    id: 'prefix',
+    name: 'prefix',
+    fieldAttributes: {data: {'error-key': 'prefix'}, style: {margin: 0}},
+    value: variable.prefix,
+    maxlength: 255,
+    disabled: static,
+    errors: variable.getErrors('prefix'),
+  }) }}
+  {{ forms.textField({
+    label: 'Text after'|t('evergreen-variables'),
+    instructions: 'Shown after the value, such as “ %” or “ years”.'|t('evergreen-variables'),
+    id: 'suffix',
+    name: 'suffix',
+    fieldAttributes: {data: {'error-key': 'suffix'}, style: {margin: 0}},
+    value: variable.suffix,
+    maxlength: 255,
+    disabled: static,
+    errors: variable.getErrors('suffix'),
+  }) }}
+</div>
+
+{{ forms.textField({
+  label: 'Link URL'|t('evergreen-variables'),
+  instructions: 'Lets editors insert the value as a link, such as tel:+15550100 or mailto:hello@example.com.'|t('evergreen-variables'),
+  id: 'linkUrl',
+  name: 'linkUrl',
+  fieldAttributes: {data: {'error-key': 'linkUrl'}},
+  class: 'code',
+  value: variable.linkUrl,
+  maxlength: 1024,
+  disabled: static,
+  errors: variable.getErrors('linkUrl'),
+}) }}
+
+{{ forms.textField({
+  label: 'Group'|t('evergreen-variables'),
+  instructions: 'Keeps related variables together in the list and in the editor.'|t('evergreen-variables'),
+  id: 'groupName',
+  name: 'groupName',
+  fieldAttributes: {data: {'error-key': 'groupName'}},
+  value: variable.groupName,
+  maxlength: 255,
+  disabled: static,
+  inputAttributes: {list: 'evergreen-groups'|namespaceInputId},
+  errors: variable.getErrors('groupName'),
+}) }}
+<datalist id="evergreen-groups">
+  {% for groupName in groupNames %}
+    <option value="{{ groupName }}"></option>
+  {% endfor %}
+</datalist>
+
+{% if isMultiSite %}
+  {{ forms.lightswitchField({
+    label: 'Different value on each site'|t('evergreen-variables'),
+    instructions: 'When off, saving updates the value, the texts around it and the link on every site.'|t('evergreen-variables'),
+    id: 'perSite',
+    name: 'perSite',
+    fieldAttributes: {data: {'error-key': 'perSite'}},
+    on: variable.perSite,
+    disabled: static,
+  }) }}
+{% endif %}
+
+{% js %}
+  (() => {
+    const type = document.getElementById('{{ 'variableType'|namespaceInputId }}');
+    const dateFormat = document.getElementById('{{ 'evergreen-date-format'|namespaceInputId }}');
+    type?.addEventListener('change', () => {
+      dateFormat.classList.toggle('hidden', !['date', 'today'].includes(type.value));
+    });
+  })();
+{% endjs %}

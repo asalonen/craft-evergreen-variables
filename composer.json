@@ -1,0 +1,55 @@
+{
+  "name": "halfpage/craft-evergreen-variables",
+  "description": "Reusable values for CKEditor and plain text fields. Change a price, phone number or rate once and every page that mentions it follows.",
+  "type": "craft-plugin",
+  "license": "proprietary",
+  "keywords": [
+    "craft",
+    "cms",
+    "craftcms",
+    "craft-plugin",
+    "variables",
+    "ckeditor",
+    "reusable content",
+    "tokens",
+    "placeholders",
+    "merge fields",
+    "global values"
+  ],
+  "support": {
+    "issues": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/issues",
+    "source": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables",
+    "docs": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/blob/main/README.md",
+    "rss": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/releases.atom"
+  },
+  "require": {
+    "php": ">=8.2",
+    "craftcms/cms": "^5.10.0"
+  },
+  "conflict": {
+    "craftcms/ckeditor": "<5.9.0"
+  },
+  "suggest": {
+    "craftcms/ckeditor": "Adds an “Insert variable” button to rich text fields."
+  },
+  "autoload": {
+    "psr-4": {
+      "halfpage\\evergreen\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "halfpage\\evergreentests\\": "tests/"
+    }
+  },
+  "extra": {
+    "handle": "evergreen-variables",
+    "name": "Evergreen Variables",
+    "class": "halfpage\\evergreen\\Plugin",
+    "developer": "Halfpage",
+    "documentationUrl": "https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/blob/main/README.md"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

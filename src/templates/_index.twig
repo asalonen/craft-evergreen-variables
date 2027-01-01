@@ -1,0 +1,35 @@
+{% extends '_layouts/elementindex' %}
+
+{% set title = 'Variables'|t('evergreen-variables') %}
+{% set elementType = 'halfpage\\evergreen\\elements\\Variable' %}
+
+{% block actionButton %}
+  {% if canCreate %}
+    <a class="btn submit add icon" id="evergreen-new" href="{{ cpUrl('evergreen-variables/new') }}">
+      {{- 'New variable'|t('evergreen-variables') -}}
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% js %}
+  document.getElementById('evergreen-new')?.addEventListener('click', (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey) {
+      return;
+    }
+    ev.preventDefault();
+    const slideout = new Craft.CpScreenSlideout('evergreen-variables/variables/create', {
+      params: {site: Craft.cp.siteHandle ?? undefined},
+    });
+    slideout.on('submit', () => {
+      // A new group shows up in the sidebar after a reload
+      const group = slideout.$container.find('[name$="[groupName]"], [name="groupName"]').val();
+      const known = Array.from(document.querySelectorAll('#sidebar [data-key^="group:"]'))
+        .some((source) => source.textContent.trim() === group);
+      if (group && !known) {
+        window.location.reload();
+      } else {
+        Craft.elementIndex.updateElements();
+      }
+    });
+  });
+{% endjs %}

@@ -1,0 +1,162 @@
+<p align="center"><img src="src/icon.svg" width="90" height="90" alt=""></p>
+<h1 align="center">Evergreen Variables for Craft CMS</h1>
+
+Prices, phone numbers, interest rates and opening years end up in dozens of pages. When one changes, somebody has to find them all.
+
+Evergreen Variables keeps each value in one place. Editors insert it into CKEditor and Plain Text fields from a toolbar button, see the actual value while they write, and every page follows when the value changes.
+
+![A rich text field with variables shown as highlighted values](docs/images/editor.png)
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Creating variables](#creating-variables)
+- [Using variables in content](#using-variables-in-content)
+- [Templates](#templates)
+- [GraphQL](#graphql)
+- [Multiple sites](#multiple-sites)
+- [Global sets and Singles](#global-sets-and-singles)
+- [Coming from Rich Variables](#coming-from-rich-variables)
+- [Permissions](#permissions)
+- [Deleting variables and uninstalling](#deleting-variables-and-uninstalling)
+- [Good to know](#good-to-know)
+- [Support](#support)
+
+## Requirements
+
+- Craft CMS 5.10.0 or later
+- PHP 8.2 or later
+- CKEditor 5.9.0 or later, if you want to use variables in rich text
+
+## Installation
+
+Open **Plugin Store** in your control panel, search for “Evergreen Variables” and click **Install**. Or use Composer:
+
+```bash
+composer require halfpage/craft-evergreen-variables
+php craft plugin/install evergreen-variables
+```
+
+Then make the button available to your editors:
+
+- **Rich text:** go to **Settings → Fields**, edit a CKEditor field and drag the **Insert variable** button `{·}` into its toolbar.
+- **Plain text:** go to **Settings → Plugins → Evergreen Variables** and choose the Plain Text fields that should have the button.
+
+## Creating variables
+
+Go to **Variables** and click **New variable**.
+
+| Type | Example | Output |
+| --- | --- | --- |
+| Text | `+1 555 0142` | +1 555 0142 |
+| Number | `1234.5` | 1,234.5 on an English site, 1.234,5 on a German one |
+| Date | `2027-06-30` | June 30, 2027, in the format and language you choose |
+| Years since a date | `1998-04-01` | 28, and 29 from April 1, 2027 |
+| Today’s date | | 2027, for copyright lines and the like |
+
+Any variable can also have:
+
+- **Text before** and **Text after**, such as `$` or ` per month`
+- **Link URL**, such as `tel:+15550142`, which lets editors insert the value as a link
+- **Group**, which keeps related variables together
+
+A text variable can mention other variables by their token, such as `From {var:basicPrice:value}`.
+
+## Using variables in content
+
+Click **Insert variable**, search, and pick one. In rich text the variable shows up as a highlighted value. Double-click it to edit the variable without leaving the page.
+
+What is stored is one of Craft’s own [reference tags](https://craftcms.com/docs/5.x/system/reference-tags.html), for example `{var:supportPhone:value}`, or `{var:supportPhone:link}` for the linked version. You can type or import these tags as well. Add a fallback for a missing variable like this: `{var:supportPhone:value||our support line}`.
+
+The variable’s page lists the content that uses it.
+
+## Templates
+
+**CKEditor fields need no changes.** Their variables are resolved by Craft.
+
+**Plain Text fields** need the `variables` filter. It HTML-encodes the text and resolves the variables:
+
+```twig
+<p>{{ entry.summary|variables }}</p>
+```
+
+Outside HTML, such as in plain text emails or JSON, use `variablesText`. It returns plain text, which Twig encodes as usual:
+
+```twig
+<meta name="description" content="{{ entry.summary|variablesText }}">
+```
+
+You can also get a variable by its handle:
+
+```twig
+{% set phone = craft.evergreen.get('supportPhone') %}
+{% if phone %}
+  {{ phone.link }}      {# linked, if the variable has a link URL #}
+  {{ phone.value }}     {# HTML-encoded value #}
+  {{ phone.plainText }} {# plain text #}
+  {{ phone.rawValue }}  {# the stored value, e.g. 1234.5 #}
+{% endif %}
+```
+
+Craft’s `{% cache %}` tags are cleared when a variable that they contain changes. Variables that depend on the current date change when the cache expires.
+
+## GraphQL
+
+The `html`, `markdown` and `plainText` values of CKEditor fields are resolved. For Plain Text fields, use Craft’s `@parseRefs` directive, which has to be allowed in the GraphQL schema’s settings:
+
+```graphql
+{
+  entries(section: "pages") {
+    ... on page_Entry {
+      summary @parseRefs
+      body { html }
+    }
+  }
+}
+```
+
+## Multiple sites
+
+A variable has the same value on every site unless you turn on **Different value on each site**. Either way, numbers and dates are formatted in each site’s language.
+
+## Global sets and Singles
+
+If you already keep company details in a global set or a Single, choose it in **Settings → Plugins → Evergreen Variables**. Its Plain Text, Number, Email, Dropdown and Link fields are then offered in the same list. They are inserted as Craft’s own reference tags, such as `{globalset:company:phone}`, and edited where they always were.
+
+Craft outputs these field values without HTML-encoding them.
+
+## Coming from Rich Variables
+
+Rich Variables stored its values as `{globalset:…}` reference tags, which still work in Craft 5. Evergreen Variables shows those tags as values in CKEditor. Choose the same global set in the settings to let editors insert more of them.
+
+## Permissions
+
+Admins can do everything. For other users, turn on access to Evergreen Variables, and then:
+
+- **Edit variables** allows changing existing variables.
+- **Create variables** and **Delete variables** allow the rest.
+
+Everyone with access to the control panel can see and insert variables, because their values are public on your site.
+
+## Deleting variables and uninstalling
+
+If content still uses a variable, Craft asks what to do before deleting it. **Replace with the current text** writes the current value into the content, on all sites and in drafts.
+
+Do the same for all variables before you uninstall the plugin. Back up your database first:
+
+```bash
+php craft evergreen-variables/tokens/flatten
+```
+
+To replace a single variable, add its handle. To list where variables are used, run `php craft evergreen-variables/tokens/usage`.
+
+The replacement covers titles, CKEditor fields and Plain Text fields. Older revisions keep their tokens.
+
+## Good to know
+
+- A variable’s handle can’t be changed while content uses it.
+- Craft’s search finds entries by the text stored in them, so searching for a variable’s value doesn’t find the pages that use it. The variable’s own page does.
+- The plugin doesn’t send any data anywhere.
+
+## Support
+
+Please [open an issue](https://github.com/GITHUB_ACCOUNT/craft-evergreen-variables/issues), and include your Craft, CKEditor and plugin versions.
