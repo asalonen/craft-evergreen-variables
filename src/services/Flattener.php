@@ -25,11 +25,14 @@ class Flattener extends Component
     /** @var array<string,string|null> */
     private array $resolved = [];
 
+    /** @var string[] */
+    private array $separated = [];
+
     /**
      * @param Variable[] $variables
      * @param User|null $user Only update the content that this user can edit
-     * @return array{replaced:int,failed:int} The number of elements (per site) that were updated, and that still
-     * mention the variables
+     * @return array{replaced:int,failed:int,separated:string[]} The number of elements (per site) that were updated, and
+     * that still mention the variables, and the names of other variables that now have a different value on each site
      */
     public function flatten(array $variables, ?User $user = null): array
     {
@@ -41,6 +44,7 @@ class Flattener extends Component
         $refs = array_values(array_unique($refs));
 
         $this->resolved = [];
+        $this->separated = [];
         $usage = Plugin::getInstance()->usage;
         $replaced = 0;
 
@@ -60,6 +64,7 @@ class Flattener extends Component
         return [
             'replaced' => $replaced,
             'failed' => $failed + count($usage->places($refs)),
+            'separated' => $this->separated,
         ];
     }
 
@@ -194,7 +199,8 @@ class Flattener extends Component
             foreach ($updates as $siteId => $update) {
                 Db::update(Install::VALUES, $update, ['variableId' => $id, 'siteId' => $siteId]);
             }
-            if (count(array_unique($updates, SORT_REGULAR)) > 1) {
+            if (!$localized[0]->perSite && count(array_unique($updates, SORT_REGULAR)) > 1) {
+                $this->separated[] = (string)$localized[0]->title;
                 Db::update(Install::VARIABLES, ['perSite' => true], ['id' => $id]);
             }
             Craft::$app->getElements()->invalidateCachesForElement($localized[0]);

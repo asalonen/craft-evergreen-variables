@@ -160,7 +160,8 @@ class Tokens
             $html,
         );
 
-        return Craft::$app->getElements()->parseRefs($html, $siteId);
+        // Line breaks are treated like the ones in the text around the variable, so `|variables|nl2br` works for both
+        return str_replace("<br />\n", "\n", Craft::$app->getElements()->parseRefs($html, $siteId));
     }
 
     private static function isAllowed(string $type, string $ref, string $attribute): bool

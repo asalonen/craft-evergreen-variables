@@ -93,12 +93,20 @@ class VariablesController extends Controller
         $result = Plugin::getInstance()->flattener->flatten($variables, Craft::$app->getUser()->getIdentity());
 
         if ($result['failed'] > 0) {
-            return $this->asFailure(Craft::t('evergreen-variables', 'Updated {replaced, number} places, but {failed, number} still use the variable. You may not have permission to edit them, or the value contains a Craft reference tag.', $result));
+            return $this->asFailure(Craft::t('evergreen-variables', 'Updated {replaced, number} places, but {failed, number} still use the variable. Either you can’t edit them, or the documentation explains why they can’t be replaced.', [
+                'replaced' => $result['replaced'],
+                'failed' => $result['failed'],
+            ]));
         }
 
-        return $this->asJson([
-            'message' => Craft::t('evergreen-variables', 'Replaced everywhere, including drafts and other sites.'),
-        ]);
+        $message = Craft::t('evergreen-variables', 'Replaced everywhere, including drafts and other sites.');
+        if ($result['separated']) {
+            $message .= ' ' . Craft::t('evergreen-variables', 'These variables now have a different value on each site: {names}.', [
+                'names' => implode(', ', $result['separated']),
+            ]);
+        }
+
+        return $this->asJson(['message' => $message]);
     }
 
     private function editableSiteId(): int

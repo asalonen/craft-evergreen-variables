@@ -99,7 +99,9 @@ class ContentTest extends TestCase
         $outer = $this->variable('touter', '{var:tinner:value} you', ['suffix' => ' {var:tinner:value}']);
         $page = $this->page('<p>{var:touter:value}</p>');
 
-        self::assertSame(0, Plugin::getInstance()->flattener->flatten([$inner])['failed']);
+        $result = Plugin::getInstance()->flattener->flatten([$inner]);
+        self::assertSame(0, $result['failed']);
+        self::assertSame(['Touter'], $result['separated']);
         self::assertSame('Hello you Hello', $this->reload($outer)->getPlainText());
         self::assertSame('Hallo you Hallo', $this->reload($outer, $this->otherSite)->getPlainText());
         self::assertSame('<p>Hallo you Hallo</p>', (string)$this->reload($page, $this->otherSite)->body);
@@ -147,9 +149,12 @@ class ContentTest extends TestCase
 
         $page = $this->page('<p>{var:tlines:value}</p>', '{var:tlines:value}');
         $html = (string)$this->reload($page)->body;
+        $plain = $this->render('{{ text|variables|nl2br }}', ['text' => $page->summary]);
+        self::assertSame("Line 1<br />\nLine 2<br />\n<br />\nLine 4", $plain);
         self::assertSame(0, Plugin::getInstance()->flattener->flatten([$variable])['failed']);
         self::assertSame($expected, $this->reload($page)->summary);
         self::assertSame($html, (string)$this->reload($page)->body);
+        self::assertSame($plain, $this->render('{{ text|variables|nl2br }}', ['text' => $this->reload($page)->summary]));
     }
 
     public function testFlattenDoesNotCreateReferenceTags(): void

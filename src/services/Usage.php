@@ -60,17 +60,19 @@ class Usage extends Component
     }
 
     /**
-     * Returns the places (element ID and site ID) whose own content mentions any of the given variables.
+     * Returns the places (element ID and site ID) whose own content mentions any of the given variables, or any variable
+     * at all, whether it exists or not.
      *
-     * @param string[] $refs Variable handles and/or IDs
+     * @param string[]|null $refs Variable handles and/or IDs
      * @return array<int,array{elementId:int,siteId:int,type:class-string<ElementInterface>}>
      */
-    public function places(array $refs): array
+    public function places(?array $refs = null): array
     {
         $places = [];
 
         foreach ($this->contentQuery()->each() as $row) {
-            if (array_intersect(Tokens::findRefs($row['title'] . ' ' . $row['content']), $refs)) {
+            $found = Tokens::findRefs($row['title'] . ' ' . $row['content']);
+            if ($refs === null ? $found : array_intersect($found, $refs)) {
                 $places[] = [
                     'elementId' => (int)$row['elementId'],
                     'siteId' => (int)$row['siteId'],

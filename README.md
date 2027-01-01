@@ -85,6 +85,8 @@ Outside HTML, such as in plain text emails or JSON, use `variablesText`. It retu
 <meta name="description" content="{{ entry.summary|variablesText }}">
 ```
 
+If the field has several lines, add Craft’s `nl2br` filter as usual: `{{ entry.summary|variables|nl2br }}`.
+
 Both filters resolve variables and the [global sets and Singles](#global-sets-and-singles) you have chosen, and leave all other reference tags as they are. That makes them safe for text that visitors have submitted.
 
 You can also get a variable by its handle:
@@ -169,6 +171,8 @@ The replacement covers titles, CKEditor fields and Plain Text fields. Older revi
 ## Good to know
 
 - A variable’s type can only be changed if the values on all sites fit the new type.
+- If a variable mentions another one that gets replaced, and the text differs between sites, **Different value on each site** is turned on for it. You’ll see a message about that.
+- Only `value` and `link` tokens can be replaced with text, not for example `{var:supportPhone:title}`.
 - A value that contains one of Craft’s own reference tags, such as `{entry:5:title}`, is shown as it is. It can’t be replaced with its text, because Craft would then turn it into something else.
 - A variable’s handle can’t be changed while content uses it.
 - Craft’s search finds entries by the text stored in them, so searching for a variable’s value doesn’t find the pages that use it. The variable’s own page does.

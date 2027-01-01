@@ -39,6 +39,15 @@ class TokensController extends Controller
         $result = Plugin::getInstance()->flattener->flatten($variables);
         $this->stdout("Replaced in {$result['replaced']} places.\n", Console::FG_GREEN);
 
+        if ($result['separated']) {
+            $this->stdout('These variables now have a different value on each site: ' . implode(', ', $result['separated']) . "\n");
+        }
+
+        $remaining = $handle === null ? count(Plugin::getInstance()->usage->places()) - $result['failed'] : 0;
+        if ($remaining > 0) {
+            $this->stdout("$remaining places have tokens of variables that don’t exist.\n", Console::FG_YELLOW);
+        }
+
         if ($result['failed'] > 0) {
             $this->stderr("{$result['failed']} places still use the variables. See storage/logs for details.\n", Console::FG_RED);
             return ExitCode::UNSPECIFIED_ERROR;
