@@ -97,7 +97,7 @@ class VariablesController extends Controller
         }
 
         return $this->asJson([
-            'message' => Craft::t('evergreen-variables', 'Replaced in {replaced, plural, =1{# place} other{# places}}, drafts included.', $result),
+            'message' => Craft::t('evergreen-variables', 'Replaced everywhere, including drafts and other sites.'),
         ]);
     }
 
